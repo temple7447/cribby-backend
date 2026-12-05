@@ -25,6 +25,8 @@ func DeleteListingHard(ctx context.Context, tx db.Executor, id int) error {
 		`DELETE FROM favorites WHERE listing_id = ?`,
 		`DELETE FROM reviews WHERE listing_id = ?`,
 		`DELETE FROM listing_flags WHERE listing_id = ?`,
+		`DELETE FROM listing_photo_hashes WHERE listing_id = ?`,
+		`DELETE FROM rent_team_homes WHERE listing_id = ?`,
 		`DELETE FROM listing_checklists WHERE listing_id = ?`,
 		`DELETE FROM listing_boosts WHERE listing_id = ?`,
 		`DELETE FROM verifier_credits WHERE listing_id = ?`,
@@ -58,8 +60,8 @@ func DeleteBookingHard(ctx context.Context, tx db.Executor, id int) (found bool,
 }
 
 // deleteWhere runs a DELETE and reports whether it removed anything.
-func deleteWhere(ctx context.Context, ex db.Executor, q string, arg any) (bool, error) {
-	res, err := ex.Exec(ctx, q, arg)
+func deleteWhere(ctx context.Context, ex db.Executor, q string, args ...any) (bool, error) {
+	res, err := ex.Exec(ctx, q, args...)
 	if err != nil {
 		return false, err
 	}

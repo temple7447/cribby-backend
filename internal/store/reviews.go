@@ -29,6 +29,9 @@ func firstName(display, name string) string {
 	return "Someone"
 }
 
+// FirstName is the only part of someone's name that strangers see.
+func FirstName(u *model.User) string { return firstName(u.DisplayName, u.Name) }
+
 // ListReviews returns a home's reviews, newest first. viewerID marks the viewer's own (0 for guests).
 func ListReviews(ctx context.Context, ex db.Executor, listingID, viewerID, limit int) ([]model.Review, error) {
 	rows, err := ex.Query(ctx, `SELECT r.id, r.listing_id, r.user_id, r.rating, r.water, r.power, r.landlord, r.body, r.created_at, u.display_name, u.name

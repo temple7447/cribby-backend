@@ -66,6 +66,7 @@ type Listing struct {
 	Photos               db.JSONList[Photo]  `json:"photos"`
 	LandlordName         string              `json:"landlord_name"`
 	LandlordVerified     bool                `json:"landlord_verified"`
+	LandlordTrusted      bool                `json:"landlord_trusted"` // ID checked, a Verified home, and good reviews (see store/trust.go)
 	LandlordResponseRate int                 `json:"landlord_response_rate"`
 	CreatedAt            db.Time             `json:"created_at"`
 	OwnerID              *int                `json:"owner_id"`    // the user who posted it; nil for admin-made listings
@@ -165,6 +166,37 @@ type Conversation struct {
 	Grad              string    `json:"grad"`
 	CreatedAt         db.Time   `json:"created_at"`
 	Messages          []Message `json:"messages"`
+	Incoming          bool      `json:"-"` // a roommate chat the other person started; already turned round for the viewer
+}
+
+// TeamMember is someone in a renting team, or invited to it.
+type TeamMember struct {
+	UserID    int    `json:"user_id"`
+	FirstName string `json:"first_name"`
+	School    string `json:"school"`
+	Joined    bool   `json:"joined"` // false while the invite is unanswered
+	Me        bool   `json:"me"`
+	BudgetMax int    `json:"budget_max"` // per month, from their roommate post; 0 if they have none
+}
+
+// TeamHome is a home on the team's shortlist and who wants it.
+type TeamHome struct {
+	Listing Listing  `json:"listing"`
+	LikedBy []string `json:"liked_by"`
+	Mine    bool     `json:"mine"`
+}
+
+type Team struct {
+	ID      int          `json:"id"`
+	Members []TeamMember `json:"members"`
+	Homes   []TeamHome   `json:"homes"`
+	// MaxPrice is what everyone can afford per person per month (the lowest budget); 0 if nobody set one.
+	MaxPrice int `json:"max_price"`
+}
+
+type TeamInvite struct {
+	TeamID  int      `json:"team_id"`
+	Members []string `json:"members"`
 }
 
 type Favorite struct {
@@ -402,6 +434,19 @@ type ScamAlert struct {
 	ReviewedAt   *db.Time `json:"reviewed_at"`
 }
 
+// Story is a student's short success story. Public ones show only the first name and campus.
+type Story struct {
+	ID        int     `json:"id"`
+	UserID    int     `json:"-"`
+	FirstName string  `json:"first_name"`
+	Email     string  `json:"email,omitempty"` // admins only
+	Kind      string  `json:"kind"`            // home | roommate
+	Campus    string  `json:"campus"`
+	Body      string  `json:"body"`
+	Status    string  `json:"status"` // pending | approved | rejected
+	CreatedAt db.Time `json:"created_at"`
+}
+
 // MarketItem is something a student is selling or giving away. ContactPhone is only returned to signed-in people.
 type MarketItem struct {
 	ID           int                `json:"id"`
@@ -453,6 +498,7 @@ type Order struct {
 	HandedOverAt    *db.Time `json:"handed_over_at"`
 	AutoReleaseAt   *db.Time `json:"auto_release_at"`
 	CompletedAt     *db.Time `json:"completed_at"`
+	RecipientID     *int     `json:"-"` // who collects and confirms it, when the buyer bought it for someone else
 }
 
 // OrderEvent is one step in an order's history.

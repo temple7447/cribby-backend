@@ -447,6 +447,40 @@ var goMigrations = []struct {
 			search_id INTEGER NOT NULL REFERENCES saved_searches (id), listing_id INTEGER NOT NULL,
 			PRIMARY KEY (search_id, listing_id))`,
 	}},
+	// Fingerprints of listing photos, to spot someone else's pictures being reposted.
+	{"028_photo_hashes", []string{
+		`CREATE TABLE listing_photo_hashes (
+			photo_id VARCHAR(64) NOT NULL PRIMARY KEY, listing_id INTEGER NOT NULL REFERENCES listings (id), hash BIGINT NOT NULL)`,
+		`CREATE INDEX ix_listing_photo_hashes_listing ON listing_photo_hashes (listing_id)`,
+	}},
+	// Free featured spots verifiers have used. Kept when the home is deleted, so the allowance still counts.
+	{"029_perk_boosts", []string{
+		`CREATE TABLE perk_boosts (
+			id {PK}, user_id INTEGER NOT NULL REFERENCES users (id), listing_id INTEGER NOT NULL, created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_perk_boosts_user ON perk_boosts (user_id, created_at)`,
+	}},
+	{"030_success_stories", []string{
+		`CREATE TABLE success_stories (
+			id {PK}, user_id INTEGER NOT NULL REFERENCES users (id), kind VARCHAR(10) NOT NULL,
+			campus VARCHAR(120) NOT NULL DEFAULT '', body VARCHAR(500) NOT NULL,
+			status VARCHAR(10) NOT NULL DEFAULT 'pending', created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_success_stories_status ON success_stories (status, created_at)`,
+	}},
+	{"031_rent_teams", []string{
+		`CREATE TABLE rent_teams (id {PK}, created_at {TS} NOT NULL)`,
+		`CREATE TABLE rent_team_members (
+			team_id INTEGER NOT NULL REFERENCES rent_teams (id), user_id INTEGER NOT NULL REFERENCES users (id),
+			joined BOOLEAN NOT NULL, created_at {TS} NOT NULL, PRIMARY KEY (team_id, user_id))`,
+		`CREATE UNIQUE INDEX uq_rent_team_members_joined ON rent_team_members (user_id) WHERE joined`,
+		`CREATE TABLE rent_team_homes (
+			team_id INTEGER NOT NULL REFERENCES rent_teams (id), listing_id INTEGER NOT NULL REFERENCES listings (id),
+			user_id INTEGER NOT NULL REFERENCES users (id), created_at {TS} NOT NULL, PRIMARY KEY (team_id, listing_id, user_id))`,
+	}},
+	// Buying for someone else: they collect the item and confirm it. Empty for an ordinary order.
+	{"032_order_recipient", []string{
+		`ALTER TABLE orders ADD COLUMN recipient_id INTEGER`,
+		`CREATE INDEX ix_orders_recipient ON orders (recipient_id)`,
+	}},
 	// Landlords look up conversations and bookings by listing, so index those.
 	{"007_owner_inbox_indexes", []string{
 		`CREATE INDEX IF NOT EXISTS ix_conversations_listing_id ON conversations (listing_id)`,

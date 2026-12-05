@@ -66,6 +66,9 @@ func StampBoosts(ctx context.Context, ex db.Executor, listings []*model.Listing)
 	for _, l := range listings {
 		l.Boosted = boosted[l.ID]
 	}
+	if err := StampTrust(ctx, ex, listings); err != nil {
+		return err
+	}
 	sort.SliceStable(listings, func(i, j int) bool { return listings[i].Boosted && !listings[j].Boosted })
 	return nil
 }

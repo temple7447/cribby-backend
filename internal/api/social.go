@@ -119,6 +119,19 @@ func (s *Server) startConversation(w http.ResponseWriter, r *http.Request) error
 			if err := s.rejectIfBlocked(ctx, user.ID, *counterpart); err != nil {
 				return err
 			}
+			// They may have written first: carry on in that chat instead of opening a second one.
+			if chat, err := store.RoommateChatBetween(ctx, ex, user.ID, *counterpart); err != nil {
+				return err
+			} else if chat != 0 {
+				convo, err := store.ConversationForUser(ctx, ex, chat, user.ID)
+				if err != nil {
+					return err
+				}
+				if convo != nil {
+					writeJSON(w, http.StatusCreated, convo)
+					return nil
+				}
+			}
 		}
 	}
 	if p.Kind == "landlord" && p.ListingID != nil {
@@ -223,9 +236,23 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	msg, err := store.AddMessageRead(ctx, ex, convo.ID, "me", p.Text, owner == nil)
+	sender := "me"
+	if convo.Incoming {
+		sender = "them" // the table is written from the side of whoever started the chat
+	}
+	msg, err := store.AddMessageRead(ctx, ex, convo.ID, sender, p.Text, owner == nil)
 	if err != nil {
 		return err
+	}
+	msg.Sender = "me"
+	if convo.Kind == "roommate" && convo.CounterpartUserID != nil && shouldNotify(prev, sender, time.Now()) {
+		if other, err := store.UserByID(ctx, ex, *convo.CounterpartUserID); err != nil {
+			s.log.Warn("roommate message: finding the other person", "err", err)
+		} else if other != nil {
+			if err := s.mail.SendRoommateMessage(ctx, other.Email, store.FirstName(user), p.Text); err != nil {
+				s.log.Warn("roommate message email failed", "to", other.Email, "err", err)
+			}
+		}
 	}
 	if owner != nil && shouldNotify(prev, "me", time.Now()) {
 		if err := s.mail.SendNewMessage(ctx, owner.Email, user.Name, convo.Subtitle, p.Text, true); err != nil {

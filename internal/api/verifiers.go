@@ -42,13 +42,20 @@ func (s *Server) verifierMe(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out := map[string]any{"is_verifier": ok, "verified_count": 0, "tier": "", "next_tier_at": 0}
+	out := map[string]any{"is_verifier": ok, "verified_count": 0, "tier": "", "next_tier_at": 0, "boosts_per_month": 0, "boosts_left": 0}
 	if ok {
 		if v, err := store.VerifierFor(r.Context(), s.DB.Executor, user.ID); err != nil {
 			return err
 		} else if v != nil {
 			out["verified_count"] = v.VerifiedCount
-			out["tier"], out["next_tier_at"] = verifierTier(v.VerifiedCount)
+			tier, next := verifierTier(v.VerifiedCount)
+			out["tier"], out["next_tier_at"] = tier, next
+			used, err := store.PerkBoostsUsed(r.Context(), s.DB.Executor, user.ID, monthStart())
+			if err != nil {
+				return err
+			}
+			allowed := perkBoostsPerMonth(tier)
+			out["boosts_per_month"], out["boosts_left"] = allowed, max(0, allowed-used)
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

@@ -357,6 +357,21 @@ func NewMessageEmail(toLandlord bool, from, listing, preview string) Message {
 	return render(v)
 }
 
+// RoommateMessageEmail tells a student that another student wrote to them.
+func RoommateMessageEmail(from, preview string) Message {
+	v := newView()
+	v.Subject = from + " messaged you on Cribby"
+	v.Preheader = from + ": " + clip(preview, 90)
+	v.Emoji, v.Band = "👋", brandSunshine
+	v.Title = "New roommate message"
+	v.Intro = from + " wrote to you about sharing a home."
+	v.Callout = "“" + clip(preview, 280) + "”"
+	v.Button, v.ButtonURL = "Open Cribby", websiteURL
+	v.Outro = "Open the Cribby app and go to Chat to reply. You can block or report anyone from the chat."
+	v.Reason = "You're receiving this because you use roommate matching on Cribby."
+	return render(v)
+}
+
 // LandlordVerificationEmail tells a landlord how their ID check went. On a rejection, note says why, so they know what to fix.
 func LandlordVerificationEmail(approved bool, note string) Message {
 	v := newView()

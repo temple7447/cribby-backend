@@ -41,7 +41,9 @@ func feeFor(price, percent int) int { return (price*percent + 50) / 100 }
 
 type orderOut struct {
 	model.Order
-	Role      string             `json:"role"` // buyer | seller
+	Role      string             `json:"role"`              // buyer | seller | recipient
+	For       string             `json:"for,omitempty"`     // who it was bought for, when not the buyer
+	PaidBy    string             `json:"paid_by,omitempty"` // shown to that person
 	Other     string             `json:"other"`
 	ItemPhoto string             `json:"item_photo,omitempty"`
 	Events    []model.OrderEvent `json:"events,omitempty"`
@@ -58,11 +60,28 @@ func (s *Server) presentOrder(ctx context.Context, o model.Order, viewer *model.
 	if viewer.ID == o.SellerID {
 		out.Role, otherID = "seller", o.BuyerID
 	}
+	if o.RecipientID != nil {
+		name := func(id int) string {
+			if u, err := store.UserByID(ctx, s.DB.Executor, id); err == nil && u != nil {
+				return firstName(u.Name)
+			}
+			return ""
+		}
+		switch {
+		case viewer.ID == *o.RecipientID:
+			out.Role, out.PaidBy = "recipient", name(o.BuyerID)
+		case out.Role == "seller":
+			out.For = name(*o.RecipientID)
+			otherID = *o.RecipientID // who the seller meets
+		default:
+			out.For = name(*o.RecipientID)
+		}
+	}
 	if u, err := store.UserByID(ctx, s.DB.Executor, otherID); err == nil && u != nil {
 		out.Other = firstName(u.Name)
 	}
-	if !viewer.IsAdmin || (viewer.ID == o.BuyerID || viewer.ID == o.SellerID) {
-		if out.Role == "buyer" {
+	if !viewer.IsAdmin || viewer.ID == o.BuyerID || viewer.ID == o.SellerID || out.Role == "recipient" {
+		if out.Role != "seller" {
 			out.BuyerPhone, out.PayoutReference = "", ""
 		} else {
 			out.SellerPhone, out.PaymentURL = "", ""
@@ -93,10 +112,23 @@ func (s *Server) order(r *http.Request, user *model.User) (*model.Order, error) 
 	if err != nil {
 		return nil, err
 	}
-	if o == nil || (o.BuyerID != user.ID && o.SellerID != user.ID && !user.IsAdmin) {
+	if o == nil || (o.BuyerID != user.ID && o.SellerID != user.ID && !boughtFor(o, user.ID) && !user.IsAdmin) {
 		return nil, httpErr(http.StatusNotFound, "Order not found")
 	}
 	return o, nil
+}
+
+// boughtFor: the person is who a paid order was bought for.
+func boughtFor(o *model.Order, userID int) bool {
+	return o.RecipientID != nil && *o.RecipientID == userID && o.Status != "awaiting_payment" && o.Status != "cancelled"
+}
+
+// receiver is who gets the item and says it arrived: the person it was bought for, or the buyer.
+func receiver(o *model.Order) int {
+	if o.RecipientID != nil {
+		return *o.RecipientID
+	}
+	return o.BuyerID
 }
 
 // tell emails someone about their order. A failed email never undoes anything.
@@ -140,7 +172,8 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) error {
 		return httpErr(http.StatusForbidden, "Confirm your email before you buy")
 	}
 	var in struct {
-		BuyerPhone string `json:"buyer_phone" validate:"required"`
+		BuyerPhone     string `json:"buyer_phone" validate:"required"` // the number the seller calls
+		RecipientEmail string `json:"recipient_email"`                 // set when buying for someone else
 	}
 	if err := bindJSON(r, &in); err != nil {
 		return err
@@ -163,6 +196,20 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) error {
 	if m.Price < minOrderPrice {
 		return httpErr(http.StatusUnprocessableEntity, "Only items of ₦"+itoa(minOrderPrice)+" or more can be paid for through Cribby")
 	}
+	var recipient *int
+	if email := strings.ToLower(strings.TrimSpace(in.RecipientEmail)); email != "" && email != strings.ToLower(user.Email) {
+		u, err := store.UserByEmail(ctx, ex, email)
+		if err != nil {
+			return err
+		}
+		if u == nil || u.VerificationStatus != "verified" || u.IsSuspended {
+			return httpErr(http.StatusUnprocessableEntity, "The person you're buying for needs a Cribby account with a confirmed email. Ask them to sign up first")
+		}
+		if u.ID == m.UserID {
+			return httpErr(http.StatusConflict, "That's the seller's own account")
+		}
+		recipient = &u.ID
+	}
 	if acct, err := store.PayoutAccountFor(ctx, ex, m.UserID); err != nil {
 		return err
 	} else if acct == nil {
@@ -172,6 +219,10 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) error {
 		return err
 	} else if open != nil {
 		if open.BuyerID == user.ID && open.Status == "awaiting_payment" && open.PaymentURL != "" {
+			if err := store.SetOrderRecipient(ctx, ex, open.ID, recipient, phone); err != nil {
+				return err
+			}
+			open.RecipientID, open.BuyerPhone = recipient, phone
 			writeJSON(w, http.StatusOK, s.presentOrder(ctx, *open, user, false)) // pick up where you left off
 			return nil
 		}
@@ -180,7 +231,7 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) error {
 	fee := feeFor(m.Price, s.cfg.PlatformFeePercent)
 	o := model.Order{ItemID: m.ID, BuyerID: user.ID, SellerID: m.UserID, Title: m.Title, Amount: m.Price, Fee: fee,
 		SellerAmount: m.Price - fee, Reference: "cribby_" + strings.ReplaceAll(security.NewUUID(), "-", ""),
-		BuyerPhone: phone, SellerPhone: m.ContactPhone}
+		BuyerPhone: phone, SellerPhone: m.ContactPhone, RecipientID: recipient}
 	id, err := store.CreateOrder(ctx, ex, o)
 	if err != nil {
 		return err
@@ -269,6 +320,12 @@ func (s *Server) applyPayment(ctx context.Context, o *model.Order) {
 	s.setItemStatus(ctx, o.ItemID, []string{"active"}, "reserved")
 	s.tell(ctx, o.SellerID, "Someone bought your item", "A buyer has paid. Cribby is holding the money. Hand over the item, then tap “I handed it over” in the app.", o.Title,
 		"You get ₦"+itoa(o.SellerAmount)+" (after Cribby's "+itoa(s.cfg.PlatformFeePercent)+"% fee) once the buyer confirms they have it.")
+	if o.RecipientID != nil {
+		s.tell(ctx, *o.RecipientID, "Someone bought you something", "It's paid for and Cribby is holding the money. The seller will contact you to hand it over.", o.Title,
+			"Check it when you collect it, then open My orders and tap “I got it”. The seller is only paid after that. If something is wrong, tap “There's a problem”.")
+		s.tell(ctx, o.BuyerID, "Payment received", "Your money is safe with Cribby. The seller will hand the item to the person you bought it for, and they confirm when they have it.", o.Title, "")
+		return
+	}
 	s.tell(ctx, o.BuyerID, "Payment received", "Your money is safe with Cribby until you have the item. The seller will contact you to hand it over.", o.Title,
 		"When you have it and it's fine, open the order and tap “I got it”. If something is wrong, tap “There's a problem” instead.")
 }
@@ -328,7 +385,7 @@ func (s *Server) orderHandedOver(w http.ResponseWriter, r *http.Request) error {
 		return httpErr(http.StatusConflict, "This order isn't waiting to be handed over")
 	}
 	s.event(r.Context(), o.ID, user, "handed_over", "")
-	s.tell(r.Context(), o.BuyerID, "The seller says they handed it over", "If you have the item and it's fine, tap “I got it” in the app. If not, tap “There's a problem”.", o.Title,
+	s.tell(r.Context(), receiver(o), "The seller says they handed it over", "If you have the item and it's fine, tap “I got it” in the app. If not, tap “There's a problem”.", o.Title,
 		"If you do nothing, the money is released to the seller in "+itoa(days)+" days.")
 	return s.respondOrder(w, r, o.ID, user)
 }
@@ -342,8 +399,8 @@ func (s *Server) orderConfirm(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if o.BuyerID != user.ID {
-		return httpErr(http.StatusForbidden, "Only the buyer can do this")
+	if receiver(o) != user.ID {
+		return httpErr(http.StatusForbidden, "Only the person receiving the item can do this")
 	}
 	ok, err := s.release(r.Context(), o, []string{"paid", "handed_over"}, user, "confirmed", "")
 	if err != nil {
@@ -364,7 +421,7 @@ func (s *Server) orderDispute(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if o.BuyerID != user.ID {
+	if o.BuyerID != user.ID && receiver(o) != user.ID {
 		return httpErr(http.StatusForbidden, "Only the buyer can do this")
 	}
 	var in struct {

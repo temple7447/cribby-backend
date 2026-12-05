@@ -186,8 +186,9 @@ func (s *Server) uploadListingPhoto(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	photos := append(db.JSONList[model.Photo]{}, listing.Photos...)
+	photoID := security.NewUUID()
 	photos = append(photos, model.Photo{
-		ID: security.NewUUID(), URL: uploaded.URL, PublicID: uploaded.PublicID,
+		ID: photoID, URL: uploaded.URL, PublicID: uploaded.PublicID,
 		Alt: r.FormValue("alt"), UploadedAt: db.Time{Time: time.Now().UTC()},
 	})
 	if err := store.SetListingPhotos(ctx, ex, id, photos); err != nil {
@@ -196,6 +197,7 @@ func (s *Server) uploadListingPhoto(w http.ResponseWriter, r *http.Request) erro
 	if err := s.repend(ctx, user, listing); err != nil {
 		return err
 	}
+	s.checkPhotoCopy(ctx, user, listing, photoID, up)
 	return s.respondListing(w, r, id)
 }
 
@@ -240,6 +242,9 @@ func (s *Server) deleteListingPhoto(w http.ResponseWriter, r *http.Request) erro
 	}
 	if err := store.SetListingPhotos(ctx, ex, id, kept); err != nil {
 		return err
+	}
+	if err := store.DeletePhotoHash(ctx, ex, photoID); err != nil {
+		s.log.Warn("deleting photo fingerprint", "err", err)
 	}
 	return s.respondListing(w, r, id)
 }

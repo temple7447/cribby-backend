@@ -180,6 +180,16 @@ func DeleteUserCascade(ctx context.Context, tx db.Executor, userID int) error {
 		{`DELETE FROM referrals WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM referral_codes WHERE owner_id = ?`, []any{userID}},
 		{`DELETE FROM scam_alerts WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM success_stories WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM perk_boosts WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM rent_team_homes WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM rent_team_members WHERE user_id = ?`, []any{userID}},
+		// Teams left with nobody in them go too.
+		{`DELETE FROM rent_team_homes WHERE team_id NOT IN (SELECT team_id FROM rent_team_members WHERE joined = ?)`, []any{true}},
+		{`DELETE FROM rent_team_members WHERE team_id NOT IN (SELECT team_id FROM rent_team_members WHERE joined = ?)`, []any{true}},
+		{`DELETE FROM rent_teams WHERE id NOT IN (SELECT team_id FROM rent_team_members)`, nil},
+		// The buyer can then confirm the order themselves.
+		{`UPDATE orders SET recipient_id = NULL WHERE recipient_id = ?`, []any{userID}},
 		{`DELETE FROM student_verifications WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM landlord_verifications WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM payout_accounts WHERE user_id = ?`, []any{userID}},

@@ -126,6 +126,13 @@ func (f *fakeMail) SendNewMessage(_ context.Context, to, from, listing, preview 
 	return nil
 }
 
+func (f *fakeMail) SendRoommateMessage(_ context.Context, to, from, preview string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.messages = append(f.messages, sentMessage{To: to, From: from, Preview: preview})
+	return nil
+}
+
 func (f *fakeMail) SendBookingDecision(_ context.Context, student, _, status string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

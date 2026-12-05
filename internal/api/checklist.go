@@ -22,6 +22,9 @@ func (s *Server) attachChecklist(r *http.Request, l *model.Listing) error {
 	} else {
 		l.Boosted = b[l.ID]
 	}
+	if err := store.StampTrust(r.Context(), s.DB.Executor, []*model.Listing{l}); err != nil {
+		return err
+	}
 	c, err := store.ChecklistFor(r.Context(), s.DB.Executor, l.ID)
 	if err != nil || c == nil {
 		return err
