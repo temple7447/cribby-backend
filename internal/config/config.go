@@ -40,7 +40,8 @@ type Settings struct {
 	// OpenRouter (https://openrouter.ai) powers the Cribby AI concierge. Server-side only.
 	OpenRouterAPIKey string
 	OpenRouterModel  string
-	// OpenRouterFallbackModel answers when OpenRouterModel fails (an error, a rate limit, a timeout). Empty turns it off.
+	// OpenRouterFallbackModel answers when OpenRouterModel fails (an error, a rate limit, a timeout): a comma-separated
+	// list, tried in order. Empty turns it off.
 	OpenRouterFallbackModel string
 	OpenRouterReasoning     bool
 
@@ -92,8 +93,8 @@ func Load() *Settings {
 		GoogleMapsAPIKey: str("GOOGLE_MAPS_API_KEY", ""),
 
 		OpenRouterAPIKey:        str("OPENROUTER_API_KEY", ""),
-		OpenRouterModel:         str("OPENROUTER_MODEL", "dots-studio/dots-3-note-preview:free"),
-		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+		OpenRouterModel:         str("OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free"),
+		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free"),
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),
 
 		PaystackSecretKey:    str("PAYSTACK_SECRET_KEY", ""),

@@ -156,20 +156,30 @@ func (s *Server) adminCampusGrowth(w http.ResponseWriter, r *http.Request) error
 	if _, err := s.currentAdmin(r); err != nil {
 		return err
 	}
+	rows, next, err := s.campusGrowthRows(r)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"campuses": rows, "open_next": next})
+	return nil
+}
+
+// campusGrowthRows: each campus page's school, fastest-growing first, and the schools to open next.
+func (s *Server) campusGrowthRows(r *http.Request) ([]campusGrowth, []store.SchoolUsers, error) {
 	ctx, ex := r.Context(), s.DB.Executor
 	campuses, err := store.ListCampuses(ctx, ex, false)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	rows := make([]campusGrowth, 0, len(campuses))
 	for i := range campuses {
 		c := &campuses[i]
 		if err := s.withHomes(r, c); err != nil {
-			return err
+			return nil, nil, err
 		}
 		st, err := store.GrowthFor(ctx, ex, c.School.ID, time.Now().UTC())
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
 		rows = append(rows, campusGrowth{Slug: c.Slug, School: c.School.Name, Active: c.Active, Users: st.Users, Users7d: st.Users7d,
 			UsersPrev7d: st.UsersPrev7d, Roommates: st.Roommates, Requests: st.Requests, Rentals: st.Rentals, HomesNear: c.HomesNear})
@@ -181,9 +191,5 @@ func (s *Server) adminCampusGrowth(w http.ResponseWriter, r *http.Request) error
 		return rows[i].Users > rows[j].Users
 	})
 	next, err := store.TopSchoolsWithoutCampus(ctx, ex, 10)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"campuses": rows, "open_next": next})
-	return nil
+	return rows, next, err
 }

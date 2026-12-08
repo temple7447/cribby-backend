@@ -204,6 +204,8 @@ func (s *Server) routes() {
 	// admin AI (advisory only)
 	m.Handle("POST "+p+"/admin/ai/review-report", s.h(s.adminReviewReport))
 	m.Handle("POST "+p+"/admin/ai/chat", s.h(s.adminChat))
+	m.Handle("POST "+p+"/admin/ai/marketing", s.h(s.adminMarketingAdvice))
+	m.Handle("GET "+p+"/admin/marketing/summary", s.h(s.adminMarketingSummary))
 
 	// schools
 	m.Handle("GET "+p+"/schools", s.h(s.listSchools))

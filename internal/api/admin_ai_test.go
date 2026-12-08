@@ -374,3 +374,37 @@ func TestProviderRefusingTheTextBecomesAnExplicitEscalation(t *testing.T) {
 		t.Fatalf("rate-limited upstream: %d, want 502", code)
 	}
 }
+
+func TestMarketingAdvisorIsGroundedAndAdminOnly(t *testing.T) {
+	e, admin, _, _ := adminAIFixture(t)
+	student, _ := e.signup("marketing-student@gmail.com")
+	e.expect(403, "GET", "/admin/marketing/summary", student, nil)
+	e.expect(403, "POST", "/admin/ai/marketing", student, obj{})
+	sum := e.expect(200, "GET", "/admin/marketing/summary", admin, nil).(obj)
+	if tot := sum["totals"].(obj); tot["users"] == nil || tot["live_homes"] == nil {
+		t.Fatalf("summary: %v", sum)
+	}
+	e.expect(422, "POST", "/admin/ai/marketing", admin, obj{"focus": "nonsense"})
+
+	e.ai.reply = `Sure! {"headline":"Get 20 real homes on one campus first","diagnosis":["No live homes"],
+		"priorities":[{"title":"Fill UNIBEN","why":"0 homes","steps":["Film 10 homes"],"metric":"20 homes in 14 days","cost":"free","effort":"HIGH"}],
+		"experiments":[{"idea":"Scam post","test":"Post in 5 groups","success":"50 sign-ups"}],"this_week":["Call 10 landlords"],"avoid":["Paid ads"]}`
+	out := e.expect(200, "POST", "/admin/ai/marketing", admin, obj{"focus": "supply", "question": "How do I get landlords?"}).(obj)
+	adv := out["advice"].(obj)
+	if adv["headline"] != "Get 20 real homes on one campus first" || list(adv["priorities"])[0].(obj)["effort"] != "high" || adv["raw"] != nil {
+		t.Fatalf("advice: %v", adv)
+	}
+	user := e.ai.messages()[1]["content"].(string)
+	for _, want := range []string{"LIVE NUMBERS", "Users:", "Homes:", "FOCUS: getting more real", "How do I get landlords?"} {
+		if !strings.Contains(user, want) {
+			t.Errorf("brief lacks %q\n%s", want, user)
+		}
+	}
+	if strings.Contains(user, "marketing-student@gmail.com") {
+		t.Error("an email leaked to the AI")
+	}
+	e.ai.reply = "Just talk to landlords."
+	if adv = e.expect(200, "POST", "/admin/ai/marketing", admin, obj{}).(obj)["advice"].(obj); adv["raw"] != "Just talk to landlords." {
+		t.Fatalf("unreadable answers should still be shown: %v", adv)
+	}
+}
