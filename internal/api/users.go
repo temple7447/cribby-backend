@@ -226,7 +226,12 @@ func (s *Server) setAdmin(w http.ResponseWriter, r *http.Request) error {
 	if id == admin.ID && !p.IsAdmin {
 		return httpErr(http.StatusBadRequest, "You can't remove your own admin access")
 	}
-	return s.updateUserFlag(w, r, id, func() error { return store.SetAdmin(r.Context(), s.DB.Executor, id, p.IsAdmin) })
+	// Older dashboards still send this: on means the Admin role, off removes staff access.
+	role := ""
+	if p.IsAdmin {
+		role = "admin"
+	}
+	return s.changeStaffRole(w, r, admin, id, role)
 }
 
 func (s *Server) setSuspended(w http.ResponseWriter, r *http.Request) error {

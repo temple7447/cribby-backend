@@ -481,6 +481,35 @@ var goMigrations = []struct {
 		`ALTER TABLE orders ADD COLUMN recipient_id INTEGER`,
 		`CREATE INDEX ix_orders_recipient ON orders (recipient_id)`,
 	}},
+	// A paid or part-time marketer: their referral code, monthly targets, tasks and the work they log.
+	{"033_marketers", []string{
+		`CREATE TABLE marketers (
+			user_id INTEGER PRIMARY KEY REFERENCES users (id), code VARCHAR(30) NOT NULL,
+			start_date VARCHAR(10) NOT NULL, created_at {TS} NOT NULL)`,
+		`CREATE TABLE marketer_targets (
+			user_id INTEGER NOT NULL REFERENCES users (id), month_no INTEGER NOT NULL,
+			homes INTEGER NOT NULL, signups INTEGER NOT NULL, groups_reached INTEGER NOT NULL, stories INTEGER NOT NULL,
+			PRIMARY KEY (user_id, month_no))`,
+		`CREATE TABLE marketer_tasks (
+			id {PK}, user_id INTEGER NOT NULL REFERENCES users (id), title VARCHAR(200) NOT NULL, details TEXT NOT NULL,
+			due_date VARCHAR(10) NOT NULL, done BOOLEAN NOT NULL, note TEXT NOT NULL, created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_marketer_tasks_user ON marketer_tasks (user_id)`,
+		`CREATE TABLE marketer_entries (
+			id {PK}, user_id INTEGER NOT NULL REFERENCES users (id), kind VARCHAR(10) NOT NULL, title VARCHAR(200) NOT NULL,
+			detail TEXT NOT NULL, people INTEGER NOT NULL, created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_marketer_entries_user ON marketer_entries (user_id, created_at)`,
+	}},
+	// Staff roles: what each staff member may do, and a log of the changes staff make.
+	// Everyone who was an admin before roles existed becomes an owner, so nobody loses access.
+	{"034_staff_roles", []string{
+		`ALTER TABLE users ADD COLUMN staff_role VARCHAR(20)`,
+		`UPDATE users SET staff_role = 'owner' WHERE is_admin = true`,
+		`CREATE TABLE staff_audit (
+			id {PK}, staff_id INTEGER NOT NULL, role VARCHAR(20) NOT NULL, action VARCHAR(120) NOT NULL,
+			path VARCHAR(300) NOT NULL, status INTEGER NOT NULL, created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_staff_audit_created ON staff_audit (created_at)`,
+		`CREATE INDEX ix_staff_audit_staff ON staff_audit (staff_id, created_at)`,
+	}},
 	// Landlords look up conversations and bookings by listing, so index those.
 	{"007_owner_inbox_indexes", []string{
 		`CREATE INDEX IF NOT EXISTS ix_conversations_listing_id ON conversations (listing_id)`,

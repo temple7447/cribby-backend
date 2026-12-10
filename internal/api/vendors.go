@@ -140,7 +140,7 @@ func (s *Server) createVendor(w http.ResponseWriter, r *http.Request) error {
 		Latitude: *in.Latitude, Longitude: *in.Longitude, StudentRun: in.StudentRun}
 	owner := user.ID
 	v.OwnerID = &owner
-	if user.IsAdmin {
+	if can(user, PermVendors) {
 		// The Cribby team adds businesses directly, and can feature them.
 		v.Status = "approved"
 		if in.FeaturedDays < 0 || in.FeaturedDays > maxFeaturedDays {

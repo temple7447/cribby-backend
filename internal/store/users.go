@@ -12,7 +12,7 @@ import (
 const userCols = `id, email, hashed_password, name, school, avatar_emoji, avatar_url, avatar_public_id,
 	verification_status, verification_code_hash, verification_code_expires_at, verification_code_last_sent_at,
 	password_reset_code_hash, password_reset_code_expires_at, password_reset_code_last_sent_at,
-	is_admin, is_suspended, created_at, school_id, last_login_at, last_active_at, display_name`
+	is_admin, is_suspended, created_at, school_id, last_login_at, last_active_at, display_name, staff_role`
 
 // scanUser reads a row of userCols; the targets live in userTargets so the two can't drift apart.
 func scanUser(s rowScanner) (model.User, error) {
@@ -177,6 +177,10 @@ func DeleteUserCascade(ctx context.Context, tx db.Executor, userID int) error {
 		{`DELETE FROM reviews WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM verifiers WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM verifier_credits WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM marketer_entries WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM marketer_tasks WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM marketer_targets WHERE user_id = ?`, []any{userID}},
+		{`DELETE FROM marketers WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM referrals WHERE user_id = ?`, []any{userID}},
 		{`DELETE FROM referral_codes WHERE owner_id = ?`, []any{userID}},
 		{`DELETE FROM scam_alerts WHERE user_id = ?`, []any{userID}},

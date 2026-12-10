@@ -65,7 +65,7 @@ func (s *Server) deposit(r *http.Request, user *model.User) (*model.Deposit, err
 	if err != nil {
 		return nil, err
 	}
-	if d == nil || (d.TenantID != user.ID && d.LandlordID != user.ID && !user.IsAdmin) {
+	if d == nil || (d.TenantID != user.ID && d.LandlordID != user.ID && !can(user, PermFinanceView)) {
 		return nil, httpErr(http.StatusNotFound, "Deposit not found")
 	}
 	return d, nil

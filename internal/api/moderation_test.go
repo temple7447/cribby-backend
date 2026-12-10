@@ -390,6 +390,7 @@ func TestSetAdminPromotesAndDemotes(t *testing.T) {
 	adminToken, admin := e.signup("boss@gmail.com")
 	e.makeAdmin(id(admin))
 	_, target := e.signup("newmod@gmail.com")
+	e.verifyUser(id(target)) // staff must have a verified email
 	up := e.expect(200, "PATCH", path("/users/%d/admin", id(target)), adminToken, obj{"is_admin": true}).(obj)
 	if up["is_admin"] != true {
 		t.Fatalf("got %v", up)

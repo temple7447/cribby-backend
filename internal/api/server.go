@@ -96,6 +96,10 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/users", s.h(s.listUsers))
 	m.Handle("GET "+p+"/users/{user_id}", s.h(s.getUserDetail))
 	m.Handle("PATCH "+p+"/users/{user_id}/admin", s.h(s.setAdmin))
+	m.Handle("GET "+p+"/admin/me", s.h(s.adminMe))
+	m.Handle("GET "+p+"/admin/staff", s.h(s.adminListStaff))
+	m.Handle("PUT "+p+"/admin/staff/{user_id}", s.h(s.adminSetStaffRole))
+	m.Handle("GET "+p+"/admin/audit", s.h(s.adminStaffAudit))
 	m.Handle("PATCH "+p+"/users/{user_id}/suspend", s.h(s.setSuspended))
 
 	// listings
@@ -133,6 +137,17 @@ func (s *Server) routes() {
 	m.Handle("DELETE "+p+"/admin/stories/{story_id}", s.h(s.adminDeleteStory))
 	m.Handle("GET "+p+"/referrals/mine", s.h(s.myReferrals))
 	m.Handle("GET "+p+"/admin/referrals", s.h(s.adminListReferrals))
+	m.Handle("GET "+p+"/marketer/me", s.h(s.marketerMe))
+	m.Handle("POST "+p+"/marketer/entries", s.h(s.addMarketerEntry))
+	m.Handle("DELETE "+p+"/marketer/entries/{entry_id}", s.h(s.deleteMyMarketerEntry))
+	m.Handle("PATCH "+p+"/marketer/tasks/{task_id}", s.h(s.updateMyMarketerTask))
+	m.Handle("GET "+p+"/admin/marketers", s.h(s.adminListMarketers))
+	m.Handle("PUT "+p+"/admin/marketers", s.h(s.adminSaveMarketer))
+	m.Handle("DELETE "+p+"/admin/marketers/{user_id}", s.h(s.adminRemoveMarketer))
+	m.Handle("PUT "+p+"/admin/marketers/{user_id}/targets/{month}", s.h(s.adminSaveMarketerTargets))
+	m.Handle("POST "+p+"/admin/marketers/{user_id}/tasks", s.h(s.adminAddMarketerTask))
+	m.Handle("DELETE "+p+"/admin/marketer-tasks/{task_id}", s.h(s.adminDeleteMarketerTask))
+	m.Handle("DELETE "+p+"/admin/marketer-entries/{entry_id}", s.h(s.adminDeleteMarketerEntry))
 	m.Handle("PUT "+p+"/admin/referrals/{code}", s.h(s.adminSaveReferral))
 	m.Handle("GET "+p+"/scam-alerts", s.h(s.listScamAlerts))
 	m.Handle("POST "+p+"/scam-alerts", s.h(s.createScamAlert))
@@ -343,8 +358,18 @@ func (s *Server) currentAdmin(r *http.Request) (*model.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !user.IsAdmin {
+	if roleOf(user) == nil {
 		return nil, httpErr(http.StatusForbidden, "Admin access required")
+	}
+	need, mapped := routePerms[s.routeKey(r)]
+	if !mapped {
+		need = PermStaff // a route nobody has assigned yet is owner-only
+	}
+	if !can(user, need) {
+		return nil, httpErr(http.StatusForbidden, "Your staff role doesn't allow this")
+	}
+	if slot, ok := r.Context().Value(auditKey{}).(*auditSlot); ok {
+		slot.staff = user
 	}
 	return user, nil
 }

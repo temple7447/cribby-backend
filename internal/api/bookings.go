@@ -140,7 +140,7 @@ func (s *Server) decideBooking(w http.ResponseWriter, r *http.Request) error {
 		return httpErr(http.StatusNotFound, "Booking not found")
 	}
 	// Admins decide on anything; a landlord decides on requests for their own listings.
-	if !user.IsAdmin && (booking.Listing.OwnerID == nil || *booking.Listing.OwnerID != user.ID) {
+	if !can(user, PermListings) && (booking.Listing.OwnerID == nil || *booking.Listing.OwnerID != user.ID) {
 		return httpErr(http.StatusForbidden, "Admin access required")
 	}
 	if booking.Status != "pending" {

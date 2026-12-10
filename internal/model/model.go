@@ -20,7 +20,8 @@ type User struct {
 	PasswordResetCodeHash      *string  `json:"-"`
 	PasswordResetExpiresAt     *db.Time `json:"-"`
 	PasswordResetLastSentAt    *db.Time `json:"-"`
-	IsAdmin                    bool     `json:"is_admin"`
+	IsAdmin                    bool     `json:"is_admin"` // true for every staff member, whatever their role
+	StaffRole                  *string  `json:"staff_role"`
 	IsSuspended                bool     `json:"is_suspended"`
 	CreatedAt                  db.Time  `json:"created_at"`
 	SchoolID                   *int     `json:"school_id"` // the school chosen from /schools, if any

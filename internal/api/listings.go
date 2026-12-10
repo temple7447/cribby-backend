@@ -107,7 +107,7 @@ func (s *Server) createListing(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if !user.IsAdmin {
+	if !can(user, PermListings) {
 		return s.postUserListing(w, r, user)
 	}
 	p := struct {
@@ -178,7 +178,7 @@ func (s *Server) uploadListingPhoto(w http.ResponseWriter, r *http.Request) erro
 	if err := ownsListing(user, listing); err != nil {
 		return err
 	}
-	if !user.IsAdmin && len(listing.Photos) >= maxListingPhotos {
+	if !can(user, PermListings) && len(listing.Photos) >= maxListingPhotos {
 		return httpErr(http.StatusUnprocessableEntity, "A listing can have at most "+itoa(maxListingPhotos)+" photos")
 	}
 	uploaded, err := s.uploadImage(ctx, up, "cribby/listings/"+itoa(id), storage.TransformListing)

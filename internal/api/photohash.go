@@ -94,7 +94,7 @@ func (s *Server) checkPhotoCopy(ctx context.Context, user *model.User, l *model.
 			return
 		}
 	}
-	if l.Status == model.ListingApproved && !user.IsAdmin {
+	if l.Status == model.ListingApproved && !can(user, PermListings) {
 		if err := store.SetListingStatus(ctx, ex, l.ID, model.ListingPending, nil); err != nil {
 			warn(err)
 		}

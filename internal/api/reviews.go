@@ -116,7 +116,7 @@ func (s *Server) deleteReview(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	author := user.ID
-	if user.IsAdmin {
+	if can(user, PermModeration) {
 		author = 0
 	}
 	ok, err := store.DeleteReview(r.Context(), s.DB.Executor, rid, author)

@@ -94,7 +94,7 @@ func (s *Server) putChecklist(w http.ResponseWriter, r *http.Request) error {
 					return err
 				}
 			}
-			if l.Status == model.ListingApproved && !user.IsAdmin {
+			if l.Status == model.ListingApproved && !can(user, PermListings) {
 				if err := store.SetListingStatus(ctx, ex, l.ID, model.ListingPending, nil); err != nil {
 					return err
 				}

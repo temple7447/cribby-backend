@@ -80,7 +80,7 @@ func (s *Server) presentOrder(ctx context.Context, o model.Order, viewer *model.
 	if u, err := store.UserByID(ctx, s.DB.Executor, otherID); err == nil && u != nil {
 		out.Other = firstName(u.Name)
 	}
-	if !viewer.IsAdmin || viewer.ID == o.BuyerID || viewer.ID == o.SellerID || out.Role == "recipient" {
+	if !can(viewer, PermFinanceView) || viewer.ID == o.BuyerID || viewer.ID == o.SellerID || out.Role == "recipient" {
 		if out.Role != "seller" {
 			out.BuyerPhone, out.PayoutReference = "", ""
 		} else {
@@ -112,7 +112,7 @@ func (s *Server) order(r *http.Request, user *model.User) (*model.Order, error) 
 	if err != nil {
 		return nil, err
 	}
-	if o == nil || (o.BuyerID != user.ID && o.SellerID != user.ID && !boughtFor(o, user.ID) && !user.IsAdmin) {
+	if o == nil || (o.BuyerID != user.ID && o.SellerID != user.ID && !boughtFor(o, user.ID) && !can(user, PermFinanceView)) {
 		return nil, httpErr(http.StatusNotFound, "Order not found")
 	}
 	return o, nil

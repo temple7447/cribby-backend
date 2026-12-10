@@ -26,7 +26,7 @@ func verifierTier(n int) (tier string, next int) {
 }
 
 func (s *Server) canVerify(r *http.Request, user *model.User) (bool, error) {
-	if user.IsAdmin {
+	if can(user, PermListings) {
 		return true, nil
 	}
 	return store.IsVerifier(r.Context(), s.DB.Executor, user.ID)

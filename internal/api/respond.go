@@ -50,11 +50,35 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request) error
 // and anything else is logged and returned as a generic 500.
 func (s *Server) h(fn handlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := fn(w, r); err != nil {
-			s.writeError(w, r, err)
+		r, slot := withAuditSlot(r)
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		if err := fn(sw, r); err != nil {
+			s.writeError(sw, r, err)
 		}
+		s.recordStaffAction(r, slot, sw.status)
 	})
 }
+
+// statusWriter remembers the response status so staff changes can be logged only when they worked.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+	wrote  bool
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	if !w.wrote {
+		w.status, w.wrote = code, true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	w.wrote = true
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *APIError

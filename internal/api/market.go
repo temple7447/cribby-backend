@@ -154,7 +154,7 @@ func (s *Server) getMarketItem(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	viewer := s.signedInUser(r)
-	if m.Status == "reported" && !(viewer != nil && (m.UserID == viewer.ID || viewer.IsAdmin)) {
+	if m.Status == "reported" && !(viewer != nil && (m.UserID == viewer.ID || can(viewer, PermModeration))) {
 		return httpErr(http.StatusNotFound, "Item not found")
 	}
 	present(m, viewer, true)
@@ -222,7 +222,7 @@ func (s *Server) createMarketItem(w http.ResponseWriter, r *http.Request) error 
 
 // ownsItem: the seller, or an admin.
 func ownsItem(user *model.User, m *model.MarketItem) error {
-	if user.IsAdmin || m.UserID == user.ID {
+	if can(user, PermModeration) || m.UserID == user.ID {
 		return nil
 	}
 	return httpErr(http.StatusForbidden, "You can only change your own items")

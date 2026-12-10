@@ -139,7 +139,7 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 	if err != nil {
 		return err
 	}
-	if !verified && !user.IsAdmin && n >= maxNewPosterPerDay {
+	if !verified && !can(user, PermListings) && n >= maxNewPosterPerDay {
 		approved, err := store.CountApprovedByOwner(ctx, ex, user.ID)
 		if err != nil {
 			return err
@@ -158,7 +158,7 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 	}
 	// Verified landlords and admins go live straight away; everyone else waits for review.
 	status := model.ListingPending
-	if dupID == 0 && (verified || user.IsAdmin) {
+	if dupID == 0 && (verified || can(user, PermListings)) {
 		status = model.ListingApproved
 	}
 	created, err := store.CreateListing(ctx, ex, &model.Listing{
@@ -216,7 +216,7 @@ func (s *Server) updateListing(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	moved := l.Address != in.Address || l.Latitude == nil || l.Longitude == nil || *l.Latitude != *in.Latitude || *l.Longitude != *in.Longitude
-	if moved && !user.IsAdmin && l.Verified {
+	if moved && !can(user, PermListings) && l.Verified {
 		if err := store.SetListingVerified(r.Context(), s.DB.Executor, l.ID, false); err != nil {
 			return err
 		}
@@ -229,7 +229,7 @@ func (s *Server) updateListing(w http.ResponseWriter, r *http.Request) error {
 	}
 	l.Latitude, l.Longitude, l.Address, l.Description, l.Amenities = in.Latitude, in.Longitude, in.Address, in.Description, in.Amenities
 	l.Walk = s.walkMinutes(r.Context(), user, *in.Latitude, *in.Longitude)
-	if !user.IsAdmin {
+	if !can(user, PermListings) {
 		stay, err := s.staysLive(r.Context(), user, l)
 		if err != nil {
 			return err
@@ -348,7 +348,7 @@ func (s *Server) adminReviewListing(w http.ResponseWriter, r *http.Request) erro
 
 // ownsListing: admins may manage any listing; anyone else only their own.
 func ownsListing(user *model.User, l *model.Listing) error {
-	if user.IsAdmin || (l.OwnerID != nil && *l.OwnerID == user.ID) {
+	if can(user, PermListings) || (l.OwnerID != nil && *l.OwnerID == user.ID) {
 		return nil
 	}
 	return httpErr(http.StatusForbidden, "You can only change your own listings")
@@ -381,7 +381,7 @@ func (s *Server) canManageListing(r *http.Request, l *model.Listing) bool {
 
 // repend sends an owner-changed listing back for review (admins' changes stand).
 func (s *Server) repend(ctx context.Context, user *model.User, l *model.Listing) error {
-	if user.IsAdmin || l.Status == model.ListingPending || l.Status == model.ListingRemoved {
+	if can(user, PermListings) || l.Status == model.ListingPending || l.Status == model.ListingRemoved {
 		return nil
 	}
 	if stay, err := s.staysLive(ctx, user, l); err != nil || stay {
