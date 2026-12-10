@@ -136,7 +136,7 @@ func (s *Server) myAgent(w http.ResponseWriter, r *http.Request) error {
 			out["earnings"] = e
 		}
 		if a.ReferralCode != "" {
-			out["link"] = "https://www.cribby.space/?ref=" + a.ReferralCode
+			out["link"] = "https://www.cribby.space/listings?ref=" + a.ReferralCode
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

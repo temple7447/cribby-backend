@@ -251,8 +251,24 @@ var postPlatforms = map[string]string{
 	"landlord":  "a WhatsApp message to a landlord or agent inviting them to post their rooms free on Cribby",
 }
 
-func (s *Server) marketerAIPosts(w http.ResponseWriter, r *http.Request) error {
+// postWriter is who may use the AI post writer (marketers and active Cribby Agents) and their link code.
+func (s *Server) postWriter(r *http.Request) (userID int, code string, err error) {
 	m, err := s.currentMarketer(r)
+	if err == nil {
+		return m.UserID, m.Code, nil
+	}
+	user, uerr := s.currentUser(r)
+	if uerr != nil {
+		return 0, "", uerr
+	}
+	if a, aerr := store.AgentByUser(r.Context(), s.DB.Executor, user.ID); aerr == nil && a != nil && a.Status == "active" && a.ReferralCode != "" {
+		return user.ID, a.ReferralCode, nil
+	}
+	return 0, "", err
+}
+
+func (s *Server) marketerAIPosts(w http.ResponseWriter, r *http.Request) error {
+	uid, code, err := s.postWriter(r)
 	if err != nil {
 		return err
 	}
@@ -275,10 +291,10 @@ func (s *Server) marketerAIPosts(w http.ResponseWriter, r *http.Request) error {
 	if err := fieldTooLong("Idea", p.Idea, 600); err != nil {
 		return err
 	}
-	if err := s.assistantReady(m.UserID); err != nil {
+	if err := s.assistantReady(uid); err != nil {
 		return err
 	}
-	link := "https://www.cribby.space/listings?ref=" + m.Code // same link the marketer page shows
+	link := "https://www.cribby.space/listings?ref=" + code // same link the marketer page shows
 	brief := fmt.Sprintf("Format: %s\nReferral link to include exactly once: %s\nCampus or area: %s\nThe marketer's idea: %s\nWrite 3 different versions.",
 		style, link, data(p.Campus), data(p.Idea))
 
