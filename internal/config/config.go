@@ -42,7 +42,9 @@ type Settings struct {
 
 	// OpenRouter (https://openrouter.ai) powers the Cribby AI concierge. Server-side only.
 	OpenRouterAPIKey string
-	OpenRouterModel  string
+	// ExpoAccessToken is only needed if "enhanced push security" is on in the Expo project.
+	ExpoAccessToken string
+	OpenRouterModel string
 	// OpenRouterFallbackModel answers when OpenRouterModel fails (an error, a rate limit, a timeout): a comma-separated
 	// list, tried in order. Empty turns it off.
 	OpenRouterFallbackModel string
@@ -97,6 +99,7 @@ func Load() *Settings {
 		GoogleMapsAPIKey: str("GOOGLE_MAPS_API_KEY", ""),
 
 		OpenRouterAPIKey:        str("OPENROUTER_API_KEY", ""),
+		ExpoAccessToken:         str("EXPO_ACCESS_TOKEN", ""),
 		OpenRouterModel:         str("OPENROUTER_MODEL", "meta/muse-ember-1.1:free"),
 		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free"),
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),

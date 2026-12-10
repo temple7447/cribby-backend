@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"strings"
@@ -340,6 +341,13 @@ func (s *Server) adminReviewListing(w http.ResponseWriter, r *http.Request) erro
 	}
 	if err := store.SetListingStatus(ctx, ex, id, status, notePtr); err != nil {
 		return err
+	}
+	if l.OwnerID != nil {
+		if status == model.ListingApproved {
+			s.notify("", *l.OwnerID, "Your home is live 🎉", l.Title+" was approved and students can now see it.", fmt.Sprintf("/listing/%d", id))
+		} else {
+			s.notify("", *l.OwnerID, "Your home needs changes", note, "/my-listings")
+		}
 	}
 	return s.respondListing(w, r, id)
 }

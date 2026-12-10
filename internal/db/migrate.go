@@ -534,6 +534,14 @@ var goMigrations = []struct {
 			id {PK}, title VARCHAR(80) NOT NULL, body VARCHAR(2000) NOT NULL, author_id INTEGER NOT NULL,
 			created_at {TS} NOT NULL)`,
 	}},
+	// Phones that get push notifications (Expo push tokens), one row per phone.
+	{"037_push_tokens", []string{
+		`CREATE TABLE push_tokens (
+			id {PK}, user_id INTEGER NOT NULL, token VARCHAR(200) NOT NULL, platform VARCHAR(20) NOT NULL,
+			created_at {TS} NOT NULL)`,
+		`CREATE UNIQUE INDEX uq_push_tokens_token ON push_tokens (token)`,
+		`CREATE INDEX ix_push_tokens_user ON push_tokens (user_id)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

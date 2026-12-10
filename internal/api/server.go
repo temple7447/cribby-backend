@@ -3,6 +3,7 @@
 package api
 
 import (
+	"campus-backend/internal/push"
 	"context"
 	"fmt"
 	"log/slog"
@@ -31,6 +32,7 @@ type Server struct {
 	maps   *google.Client
 	// assistant is the OpenRouter-backed Cribby AI; chats rate-limits it per user.
 	assistant  *ai.Client
+	push       push.Sender       // phone notifications; nil turns them off
 	pay        payments.Provider // card payments for marketplace orders; off when no key is set
 	chats      *chatLimiter
 	errReports *attemptLimiter // per-address cap on client error reports
@@ -42,6 +44,8 @@ type Server struct {
 
 func New(cfg *config.Settings, database *db.DB, mail email.Sender, photos storage.Storage, maps *google.Client, assistant *ai.Client, log *slog.Logger) *Server {
 	s := &Server{pay: payments.NewPaystack(cfg.PaystackSecretKey), cfg: cfg, DB: database, mail: mail, photos: photos, maps: maps, assistant: assistant, chats: newChatLimiter(), auth: newAuthLimits(), errReports: newAttemptLimiter(time.Hour), mapsLimit: newLimiter(150, 10*time.Minute), log: log, mux: http.NewServeMux()}
+	s.push = push.NewExpo(cfg.ExpoAccessToken)
+	s.mail = pushingMailer{Sender: mail, s: s}
 	s.routes()
 	return s
 }
@@ -88,6 +92,8 @@ func (s *Server) routes() {
 	m.Handle("POST "+p+"/auth/password-reset/confirm", s.h(s.confirmPasswordReset))
 
 	// users
+	m.Handle("POST "+p+"/push-tokens", s.h(s.registerPushToken))
+	m.Handle("POST "+p+"/push-tokens/remove", s.h(s.removePushToken))
 	m.Handle("GET "+p+"/users/me", s.h(s.readMe))
 	m.Handle("PATCH "+p+"/users/me", s.h(s.updateMe))
 	m.Handle("DELETE "+p+"/users/me", s.h(s.deleteMe))
