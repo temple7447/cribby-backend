@@ -44,6 +44,9 @@ type Client struct {
 
 	// AttemptTimeout bounds each model except the last one tried, so a hung model can't eat the whole wait.
 	AttemptTimeout time.Duration
+	// TotalTimeout bounds the whole Chat call across every model. Hosting proxies drop requests that run
+	// past about 100 seconds, and the browser then sees no answer at all, so stay well under that.
+	TotalTimeout time.Duration
 
 	mu    sync.Mutex
 	until map[string]time.Time // model -> don't try it first until then (it just failed)
@@ -53,10 +56,11 @@ func New(apiKey, model string, reasoning bool) *Client {
 	return &Client{
 		APIKey: apiKey, Model: model, Reasoning: reasoning,
 		URL:       "https://openrouter.ai/api/v1/chat/completions",
-		HTTP:      &http.Client{Timeout: 110 * time.Second},
+		HTTP:      &http.Client{Timeout: 90 * time.Second},
 		MaxTokens: 6000, // thinking tokens count against this too; long JSON plans were being cut off at 1500
 
-		AttemptTimeout: 50 * time.Second,
+		AttemptTimeout: 35 * time.Second,
+		TotalTimeout:   80 * time.Second,
 	}
 }
 
@@ -91,6 +95,11 @@ func (c *Client) Configured() bool { return c != nil && c.APIKey != "" && c.Mode
 func (c *Client) Chat(ctx context.Context, msgs []Message) (string, error) {
 	if !c.Configured() {
 		return "", ErrNotConfigured
+	}
+	if c.TotalTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.TotalTimeout)
+		defer cancel()
 	}
 	order := c.order()
 	var lastErr error
