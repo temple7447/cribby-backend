@@ -200,6 +200,7 @@ func (s *Server) routes() {
 	m.Handle("PATCH "+p+"/admin/vendors/{vendor_id}/review", s.h(s.adminReviewVendor))
 	m.Handle("PUT "+p+"/admin/vendors/{vendor_id}/featured", s.h(s.adminFeatureVendor))
 	m.Handle("GET "+p+"/admin/demand", s.h(s.adminDemand))
+	m.Handle("GET "+p+"/admin/reports/weekly", s.h(s.adminWeeklyReport))
 	m.Handle("GET "+p+"/verifier/me", s.h(s.verifierMe))
 	m.Handle("GET "+p+"/verifier/queue", s.h(s.verifierQueue))
 	m.Handle("GET "+p+"/admin/verifiers", s.h(s.adminListVerifiers))
