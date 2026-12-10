@@ -102,7 +102,7 @@ recommended, off-topic requests are declined, replies are cleaned to plain text,
 turns / 1,000 chars each, and each user gets 15 requests per 10 minutes (429 after that). The model's private
 "reasoning" is never sent to the user. Without `OPENROUTER_API_KEY` the endpoint answers 503.
 
-Models (both free): `OPENROUTER_MODEL` answers first (default `nvidia/nemotron-3.5-super-vl:free`, top of the free models on intelligence rankings in December 2026. The previous default, `dots-studio/dots-3-note-preview:free`, stopped being free; it had measured faster
+Models (all free): `OPENROUTER_MODEL` answers first (default `meta/muse-ember-1.1:free`, a fast lightweight model chosen by the owner in December 2026 after the larger Nemotron models were too slow for the AI advisor). `OPENROUTER_FALLBACK_MODEL` is a comma-separated list of backups tried in order when the main model fails or is slow (default `google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free`). Each request is capped at 80 seconds across all models.
 (4–9 s) and steadier than `xingchen-agi/xing4.0-29b-a4b:free` on the same prompts). `OPENROUTER_FALLBACK_MODEL`
 (default `nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free`, a comma-separated list tried in order) answers only when the first one fails: an error, a rate limit,
 a retired model, an empty answer or a 35-second hang. A model that just failed rests for a while (10 minutes after a

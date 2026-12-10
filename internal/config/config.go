@@ -93,8 +93,8 @@ func Load() *Settings {
 		GoogleMapsAPIKey: str("GOOGLE_MAPS_API_KEY", ""),
 
 		OpenRouterAPIKey:        str("OPENROUTER_API_KEY", ""),
-		OpenRouterModel:         str("OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free"),
-		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free"),
+		OpenRouterModel:         str("OPENROUTER_MODEL", "meta/muse-ember-1.1:free"),
+		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free"),
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),
 
 		PaystackSecretKey:    str("PAYSTACK_SECRET_KEY", ""),
