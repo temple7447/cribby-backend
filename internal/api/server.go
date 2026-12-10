@@ -98,6 +98,12 @@ func (s *Server) routes() {
 	m.Handle("PATCH "+p+"/users/{user_id}/admin", s.h(s.setAdmin))
 	m.Handle("POST "+p+"/admin/users/{user_id}/verify-email", s.h(s.adminVerifyEmail))
 	m.Handle("GET "+p+"/admin/me", s.h(s.adminMe))
+	m.Handle("POST "+p+"/admin/session", s.h(s.adminOpenSession))
+	m.Handle("POST "+p+"/admin/session/logout", s.h(s.adminCloseSession))
+	m.Handle("GET "+p+"/admin/sessions", s.h(s.adminMySessions))
+	m.Handle("POST "+p+"/admin/sessions/logout-all", s.h(s.adminLogoutEverywhere))
+	m.Handle("GET "+p+"/admin/staff/{user_id}/sessions", s.h(s.adminStaffSessions))
+	m.Handle("POST "+p+"/admin/staff/{user_id}/logout-all", s.h(s.adminLogoutStaff))
 	m.Handle("GET "+p+"/admin/staff", s.h(s.adminListStaff))
 	m.Handle("PUT "+p+"/admin/staff/{user_id}", s.h(s.adminSetStaffRole))
 	m.Handle("GET "+p+"/admin/audit", s.h(s.adminStaffAudit))
@@ -368,6 +374,9 @@ func (s *Server) currentAdmin(r *http.Request) (*model.User, error) {
 	}
 	if roleOf(user) == nil {
 		return nil, httpErr(http.StatusForbidden, "Admin access required")
+	}
+	if err := s.checkStaffSession(r, user); err != nil {
+		return nil, err
 	}
 	need, mapped := routePerms[s.routeKey(r)]
 	if !mapped {

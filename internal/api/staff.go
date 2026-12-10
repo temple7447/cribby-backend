@@ -125,6 +125,11 @@ func (s *Server) changeStaffRole(w http.ResponseWriter, r *http.Request, owner *
 	if err := store.SetStaffRole(ctx, s.DB.Executor, id, role); err != nil {
 		return err
 	}
+	if role == "" {
+		if _, err := store.RevokeAllStaffSessions(ctx, s.DB.Executor, id); err != nil {
+			return err
+		}
+	}
 	updated, err := store.UserByID(ctx, s.DB.Executor, id)
 	if err != nil {
 		return err

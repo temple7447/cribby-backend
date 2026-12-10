@@ -431,7 +431,10 @@ func openTestDB(t *testing.T) *db.DB {
 	return d
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { t.Helper(); return newEnvWith(t, nil) }
+
+// newEnvWith lets a test change settings. Staff sessions are off unless a test turns them on.
+func newEnvWith(t *testing.T, tweak func(*config.Settings)) *env {
 	t.Helper()
 	security.BcryptCost = bcrypt.MinCost // keep the suite fast
 	d := openTestDB(t)
@@ -440,6 +443,10 @@ func newEnv(t *testing.T) *env {
 	}}
 	cfg := config.Load()
 	cfg.SecretKey = "test-secret"
+	cfg.StaffSessions = false
+	if tweak != nil {
+		tweak(cfg)
+	}
 	e.pay = &fakePay{on: true, paid: map[string]int{}}
 	e.api = api.New(cfg, d, e.mail, e.photos, e.google.client, e.ai.client, slog.New(slog.NewTextHandler(io.Discard, nil))).WithPayments(e.pay)
 	e.srv = httptest.NewServer(e.api.Handler())

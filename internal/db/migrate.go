@@ -510,6 +510,15 @@ var goMigrations = []struct {
 		`CREATE INDEX ix_staff_audit_created ON staff_audit (created_at)`,
 		`CREATE INDEX ix_staff_audit_staff ON staff_audit (staff_id, created_at)`,
 	}},
+	// Staff sessions: the admin dashboard signs staff in for at most 12 hours, and they can be ended at once.
+	{"035_staff_sessions", []string{
+		`CREATE TABLE staff_sessions (
+			id {PK}, user_id INTEGER NOT NULL, token_hash VARCHAR(64) NOT NULL, device VARCHAR(200) NOT NULL,
+			ip VARCHAR(64) NOT NULL, created_at {TS} NOT NULL, last_seen_at {TS} NOT NULL, expires_at {TS} NOT NULL,
+			revoked BOOLEAN NOT NULL)`,
+		`CREATE UNIQUE INDEX uq_staff_sessions_token ON staff_sessions (token_hash)`,
+		`CREATE INDEX ix_staff_sessions_user ON staff_sessions (user_id, created_at)`,
+	}},
 	// Landlords look up conversations and bookings by listing, so index those.
 	{"007_owner_inbox_indexes", []string{
 		`CREATE INDEX IF NOT EXISTS ix_conversations_listing_id ON conversations (listing_id)`,

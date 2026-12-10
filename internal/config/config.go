@@ -20,8 +20,11 @@ type Settings struct {
 	// "+aiosqlite") are accepted and ignored so the same value works unchanged.
 	DatabaseURL string
 
-	SecretKey                  string
-	AccessTokenExpireMinutes   int
+	SecretKey                string
+	AccessTokenExpireMinutes int
+	// StaffSessions makes every admin request carry a short staff session (12 hours, or 2 hours idle)
+	// on top of the normal sign-in. Tests that don't exercise it turn it off.
+	StaffSessions              bool
 	BackendCORSOrigins         []string
 	ResendAPIKey               string
 	EmailFrom                  string
@@ -68,6 +71,7 @@ func Load() *Settings {
 
 		SecretKey:                str("SECRET_KEY", "change-me-in-production"),
 		AccessTokenExpireMinutes: integer("ACCESS_TOKEN_EXPIRE_MINUTES", 60*24*30), // 30 days: log in once, stay in for a month
+		StaffSessions:            boolean("STAFF_SESSIONS", true),
 		BackendCORSOrigins: list("BACKEND_CORS_ORIGINS", []string{
 			"http://localhost:8081",
 			"http://localhost:8099",
