@@ -97,6 +97,13 @@ var routePerms = map[string]perm{
 	"GET /admin/campus-growth":                       PermOverview,
 	"GET /admin/demand":                              PermOverview,
 	"GET /admin/reports/weekly":                      PermOverview,
+	"GET /admin/counts":                              PermOverview,
+	"GET /admin/notes":                               PermOverview,
+	"POST /admin/notes":                              PermOverview,
+	"DELETE /admin/notes/{note_id}":                  PermOverview,
+	"GET /admin/templates":                           PermOverview,
+	"POST /admin/templates":                          PermOverview,
+	"DELETE /admin/templates/{template_id}":          PermOverview,
 	"GET /admin/me":                                  PermOverview,
 	"POST /admin/session":                            PermOverview, // opens the session itself; checks the sign-in, not a session
 	"POST /admin/session/logout":                     PermOverview,

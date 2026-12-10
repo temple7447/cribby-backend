@@ -524,6 +524,16 @@ var goMigrations = []struct {
 		`CREATE INDEX IF NOT EXISTS ix_conversations_listing_id ON conversations (listing_id)`,
 		`CREATE INDEX IF NOT EXISTS ix_bookings_listing_id ON bookings (listing_id)`,
 	}},
+	// Private staff notes on a user or home, and reply templates the whole team shares.
+	{"036_staff_notes_templates", []string{
+		`CREATE TABLE staff_notes (
+			id {PK}, target_type VARCHAR(20) NOT NULL, target_id INTEGER NOT NULL, author_id INTEGER NOT NULL,
+			body VARCHAR(2000) NOT NULL, created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_staff_notes_target ON staff_notes (target_type, target_id, created_at)`,
+		`CREATE TABLE reply_templates (
+			id {PK}, title VARCHAR(80) NOT NULL, body VARCHAR(2000) NOT NULL, author_id INTEGER NOT NULL,
+			created_at {TS} NOT NULL)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.
