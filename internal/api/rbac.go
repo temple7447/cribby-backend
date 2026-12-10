@@ -116,8 +116,9 @@ var routePerms = map[string]perm{
 	"PUT /admin/verifiers/{user_id}":                 PermMarketingManage,
 	"DELETE /admin/verifiers/{user_id}":              PermMarketingManage,
 
-	"GET /users":                                    PermUsersView,
-	"GET /users/{user_id}":                          PermUsersView,
+	"GET /users":           PermUsersView,
+	"GET /users/{user_id}": PermUsersView,
+	"POST /admin/users/{user_id}/verify-email":      PermUsersManage,
 	"PATCH /users/{user_id}/suspend":                PermUsersManage,
 	"GET /admin/student-verifications":              PermUsersManage, // ID photos: only those who decide on them
 	"PATCH /admin/student-verifications/{user_id}":  PermUsersManage,

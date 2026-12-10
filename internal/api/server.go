@@ -96,6 +96,7 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/users", s.h(s.listUsers))
 	m.Handle("GET "+p+"/users/{user_id}", s.h(s.getUserDetail))
 	m.Handle("PATCH "+p+"/users/{user_id}/admin", s.h(s.setAdmin))
+	m.Handle("POST "+p+"/admin/users/{user_id}/verify-email", s.h(s.adminVerifyEmail))
 	m.Handle("GET "+p+"/admin/me", s.h(s.adminMe))
 	m.Handle("GET "+p+"/admin/staff", s.h(s.adminListStaff))
 	m.Handle("PUT "+p+"/admin/staff/{user_id}", s.h(s.adminSetStaffRole))

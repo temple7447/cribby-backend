@@ -91,6 +91,25 @@ func TestStaffRolesLimitWhatEachPersonCanDo(t *testing.T) {
 	e.expect(403, "GET", "/admin/audit", mkt, nil)
 }
 
+func TestStaffCanVerifySomeonesEmail(t *testing.T) {
+	e := newEnv(t)
+	mod, _ := e.staffAs("mod@gmail.com", "moderator")
+	mkt, _ := e.staffAs("mkt@gmail.com", "marketing")
+	_, u := e.signup("nocode@gmail.com")
+	path := "/admin/users/" + itoa(id(u)) + "/verify-email"
+	e.expect(403, "POST", path, mkt, nil)
+	got := e.expect(200, "POST", path, mod, nil).(obj)
+	if got["verification_status"] != "verified" {
+		t.Fatalf("got %v", got)
+	}
+	e.expect(404, "POST", "/admin/users/99999/verify-email", mod, nil)
+	if log := list(e.expect(200, "GET", "/admin/audit", e.ownerToken(), nil)); len(log) != 1 {
+		t.Fatalf("audit: %v", log)
+	}
+}
+
+func (e *env) ownerToken() string { tok, _ := e.staffAs("theowner@gmail.com", "owner"); return tok }
+
 func TestLegacyAdminToggleAndOldAdminsStillWork(t *testing.T) {
 	e := newEnv(t)
 	tok, u := e.signup("legacy@gmail.com")

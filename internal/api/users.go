@@ -255,6 +255,19 @@ func (s *Server) setSuspended(w http.ResponseWriter, r *http.Request) error {
 	return s.updateUserFlag(w, r, id, func() error { return store.SetSuspended(r.Context(), s.DB.Executor, id, p.IsSuspended) })
 }
 
+// adminVerifyEmail marks someone's email as verified without the code, e.g. when their code
+// email never arrives. It is recorded in the staff activity log.
+func (s *Server) adminVerifyEmail(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	id, err := pathInt(r, "user_id")
+	if err != nil {
+		return err
+	}
+	return s.updateUserFlag(w, r, id, func() error { return store.MarkVerified(r.Context(), s.DB.Executor, id) })
+}
+
 // updateUserFlag 404s on an unknown user, applies the change, and returns the user.
 func (s *Server) updateUserFlag(w http.ResponseWriter, r *http.Request, id int, apply func() error) error {
 	ctx := r.Context()
