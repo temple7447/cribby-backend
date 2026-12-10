@@ -56,3 +56,46 @@ func TestAIMarketerPostsCarryTheReferralLink(t *testing.T) {
 		}
 	}
 }
+
+func TestAIWriterRoommateMatchAndStaffHelpers(t *testing.T) {
+	e, admin, reportID, _ := adminAIFixture(t)
+	a, ua := e.signup("ada-ai@uniben.edu.ng")
+	b, ub := e.signup("bola-ai@uniben.edu.ng")
+	e.verifyUser(id(ua)) // roommate profiles need a verified student email
+	e.verifyUser(id(ub))
+
+	// General writer.
+	e.expect(422, "POST", "/ai/write", a, obj{"kind": "poem", "notes": "x"})
+	e.expect(422, "POST", "/ai/write", a, obj{"kind": "market_item"})
+	e.ai.reply = `{"title":"Reading lamp","text":"A working desk lamp, good condition.","tips":["Add a photo"]}`
+	got := e.expect(200, "POST", "/ai/write", a, obj{"kind": "market_item", "notes": "lamp", "details": obj{"price": "3000"}}).(obj)
+	if got["title"] != "Reading lamp" || len(list(got["tips"])) != 1 {
+		t.Fatalf("write: %v", got)
+	}
+
+	// Roommate match needs your own profile.
+	theirs := e.createRoommateProfile(b)
+	e.expect(409, "POST", "/ai/roommate-match", a, obj{"roommate_id": theirs})
+	mine := e.createRoommateProfile(a)
+	e.expect(400, "POST", "/ai/roommate-match", a, obj{"roommate_id": mine})
+	e.ai.reply = `{"fit":"STRONG","good":["Same budget"],"watch_out":[],"questions":["Do you cook?"],"first_message":"Hi Zoe!"}`
+	m := e.expect(200, "POST", "/ai/roommate-match", a, obj{"roommate_id": theirs}).(obj)
+	if m["fit"] != "strong" || m["first_message"] != "Hi Zoe!" {
+		t.Fatalf("match: %v", m)
+	}
+
+	// Staff helpers are for moderators only.
+	e.exec(`INSERT INTO success_stories (user_id, kind, campus, body, status, created_at) VALUES (1, 'home', 'UNIBEN', 'Call me on 0803 I found a room', 'pending', ?)`, time.Now().UTC())
+	e.expect(403, "POST", "/admin/ai/story-check", a, obj{"story_id": 1})
+	e.ai.reply = `{"suggestion":"edit","summary":"Has a phone number.","concerns":["Phone number"],"cleaned_up":"I found a room."}`
+	sc := e.expect(200, "POST", "/admin/ai/story-check", admin, obj{"story_id": 1}).(obj)
+	if sc["cleaned_up"] != "I found a room." {
+		t.Fatalf("story: %v", sc)
+	}
+	e.expect(403, "POST", "/admin/ai/report-reply", a, obj{"report_id": reportID})
+	e.ai.reply = `{"to_reporter":"Thanks, we removed it.","to_reported":""}`
+	rr := e.expect(200, "POST", "/admin/ai/report-reply", admin, obj{"report_id": reportID, "decision": "removed the listing"}).(obj)
+	if rr["to_reporter"] != "Thanks, we removed it." {
+		t.Fatalf("reply: %v", rr)
+	}
+}

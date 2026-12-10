@@ -135,6 +135,8 @@ var routePerms = map[string]perm{
 	"GET /reports":                        PermModeration,
 	"PATCH /reports/{report_id}":          PermModeration,
 	"POST /admin/ai/listing-check":        PermListings,
+	"POST /admin/ai/story-check":          PermModeration,
+	"POST /admin/ai/report-reply":         PermModeration,
 	"POST /admin/ai/review-report":        PermModeration,
 	"GET /admin/scam-alerts":              PermModeration,
 	"PATCH /admin/scam-alerts/{alert_id}": PermModeration,
