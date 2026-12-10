@@ -53,10 +53,10 @@ func New(apiKey, model string, reasoning bool) *Client {
 	return &Client{
 		APIKey: apiKey, Model: model, Reasoning: reasoning,
 		URL:       "https://openrouter.ai/api/v1/chat/completions",
-		HTTP:      &http.Client{Timeout: 75 * time.Second},
-		MaxTokens: 1500, // reasoning tokens count against this, so leave room for the answer
+		HTTP:      &http.Client{Timeout: 110 * time.Second},
+		MaxTokens: 6000, // thinking tokens count against this too; long JSON plans were being cut off at 1500
 
-		AttemptTimeout: 35 * time.Second,
+		AttemptTimeout: 50 * time.Second,
 	}
 }
 
@@ -172,7 +172,9 @@ func (c *Client) chatOnce(ctx context.Context, model string, msgs []Message) (st
 		"model": model, "messages": msgs, "max_tokens": c.MaxTokens, "temperature": 0.4,
 	}
 	if c.Reasoning {
-		body["reasoning"] = map[string]any{"enabled": true}
+		// Short thinking keeps answers fast and leaves the token budget for the answer itself;
+		// exclude keeps the thinking out of the response, since it is thrown away anyway.
+		body["reasoning"] = map[string]any{"effort": "low", "exclude": true}
 	}
 	b, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(b))

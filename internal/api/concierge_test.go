@@ -59,7 +59,7 @@ func TestConciergeRequestToOpenRouter(t *testing.T) {
 		t.Fatalf("auth header %q", e.ai.auth)
 	}
 	req := e.ai.last
-	if req["model"] != "test/model:free" || req["reasoning"].(obj)["enabled"] != true || req["max_tokens"] == nil {
+	if req["model"] != "test/model:free" || req["reasoning"].(obj)["effort"] != "low" || req["reasoning"].(obj)["exclude"] != true || req["max_tokens"] == nil {
 		t.Fatalf("request %v", req)
 	}
 	msgs := e.ai.messages()
