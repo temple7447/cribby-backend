@@ -86,7 +86,7 @@ func DeleteReplyTemplate(ctx context.Context, ex db.Executor, id int) error {
 
 // StaffCounts are the queues waiting for staff, for the badges in the dashboard menu.
 type StaffCounts struct {
-	ListingReview, Bookings, Reports, LandlordIDs, StudentIDs, Disputes, Payouts int
+	ListingReview, Bookings, Reports, LandlordIDs, StudentIDs, Disputes, Payouts, AgentApps int
 }
 
 func CountStaffQueues(ctx context.Context, ex db.Executor) (StaffCounts, error) {
@@ -98,7 +98,8 @@ func CountStaffQueues(ctx context.Context, ex db.Executor) (StaffCounts, error) 
 		(SELECT COUNT(*) FROM landlord_verifications WHERE status = 'pending'),
 		(SELECT COUNT(*) FROM student_verifications WHERE status = 'pending'),
 		(SELECT COUNT(*) FROM orders WHERE status = 'disputed') + (SELECT COUNT(*) FROM deposits WHERE status = 'disputed'),
-		(SELECT COUNT(*) FROM orders WHERE payout_status = 'queued') + (SELECT COUNT(*) FROM deposits WHERE payout_status = 'queued')`).
-		Scan(&c.ListingReview, &c.Bookings, &c.Reports, &c.LandlordIDs, &c.StudentIDs, &c.Disputes, &c.Payouts)
+		(SELECT COUNT(*) FROM orders WHERE payout_status = 'queued') + (SELECT COUNT(*) FROM deposits WHERE payout_status = 'queued'),
+		(SELECT COUNT(*) FROM agents WHERE status = 'pending')`).
+		Scan(&c.ListingReview, &c.Bookings, &c.Reports, &c.LandlordIDs, &c.StudentIDs, &c.Disputes, &c.Payouts, &c.AgentApps)
 	return c, err
 }

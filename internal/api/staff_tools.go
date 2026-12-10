@@ -194,6 +194,7 @@ func (s *Server) adminCounts(w http.ResponseWriter, r *http.Request) error {
 	add(PermUsersManage, "/students", c.StudentIDs)
 	add(PermFinanceView, "/orders", c.Disputes)
 	add(PermFinanceView, "/payouts", c.Payouts)
+	add(PermMarketingView, "/agents", c.AgentApps)
 	writeJSON(w, http.StatusOK, out)
 	return nil
 }

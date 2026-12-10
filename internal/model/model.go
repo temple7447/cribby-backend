@@ -67,7 +67,8 @@ type Listing struct {
 	Photos               db.JSONList[Photo]  `json:"photos"`
 	LandlordName         string              `json:"landlord_name"`
 	LandlordVerified     bool                `json:"landlord_verified"`
-	LandlordTrusted      bool                `json:"landlord_trusted"` // ID checked, a Verified home, and good reviews (see store/trust.go)
+	AgentRank            string              `json:"agent_rank,omitempty"` // set when a Cribby Agent posted it: agent, senior or lead
+	LandlordTrusted      bool                `json:"landlord_trusted"`     // ID checked, a Verified home, and good reviews (see store/trust.go)
 	LandlordResponseRate int                 `json:"landlord_response_rate"`
 	CreatedAt            db.Time             `json:"created_at"`
 	OwnerID              *int                `json:"owner_id"`    // the user who posted it; nil for admin-made listings

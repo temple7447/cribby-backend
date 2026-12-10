@@ -17,6 +17,9 @@ const (
 
 // StampTrust sets LandlordTrusted on each listing whose landlord has earned the badge.
 func StampTrust(ctx context.Context, ex db.Executor, listings []*model.Listing) error {
+	if err := StampAgents(ctx, ex, listings); err != nil {
+		return err
+	}
 	seen := map[int]bool{}
 	var args []any
 	for _, l := range listings {

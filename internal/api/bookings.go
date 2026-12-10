@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -154,6 +155,9 @@ func (s *Server) decideBooking(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	if decided.Status == "approved" && decided.Listing.OwnerID != nil {
+		s.rewardAgentBooking(context.WithoutCancel(ctx), id, *decided.Listing.OwnerID, decided.Listing.Title)
+	}
 	if err := s.mail.SendBookingDecision(ctx, decided.User.Email, decided.Listing.Title, decided.Status); err != nil {
 		s.log.Warn("booking decision email failed", "to", decided.User.Email, "err", err)
 	}

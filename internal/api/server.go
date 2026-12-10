@@ -92,6 +92,15 @@ func (s *Server) routes() {
 	m.Handle("POST "+p+"/auth/password-reset/confirm", s.h(s.confirmPasswordReset))
 
 	// users
+	m.Handle("GET "+p+"/agents/program", s.h(s.agentProgram))
+	m.Handle("POST "+p+"/agents/apply", s.h(s.applyAgent))
+	m.Handle("GET "+p+"/agents/me", s.h(s.myAgent))
+	m.Handle("GET "+p+"/admin/agents", s.h(s.adminAgents))
+	m.Handle("PUT "+p+"/admin/agents/{user_id}", s.h(s.adminSetAgent))
+	m.Handle("POST "+p+"/admin/agents/{user_id}/paid", s.h(s.adminPayAgent))
+	m.Handle("GET "+p+"/admin/agent-earnings", s.h(s.adminAgentEarnings))
+	m.Handle("GET "+p+"/admin/agent-settings", s.h(s.adminAgentSettings))
+	m.Handle("PUT "+p+"/admin/agent-settings", s.h(s.adminSaveAgentSettings))
 	m.Handle("POST "+p+"/push-tokens", s.h(s.registerPushToken))
 	m.Handle("POST "+p+"/push-tokens/remove", s.h(s.removePushToken))
 	m.Handle("GET "+p+"/users/me", s.h(s.readMe))

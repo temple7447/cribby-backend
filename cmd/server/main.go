@@ -88,6 +88,7 @@ func main() {
 	go srv.RunOrderSweeper(ctx)
 	go srv.RunSearchAlerts(ctx)
 	go srv.RunWeeklySummary(ctx)
+	go srv.RunAgentRewards(ctx)
 	go func() {
 		log.Info("listening", "addr", httpSrv.Addr)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -542,6 +542,22 @@ var goMigrations = []struct {
 		`CREATE UNIQUE INDEX uq_push_tokens_token ON push_tokens (token)`,
 		`CREATE INDEX ix_push_tokens_user ON push_tokens (user_id)`,
 	}},
+	// Cribby Agents: students who find, check and show homes, paid by Cribby (never by students).
+	{"038_agents", []string{
+		`CREATE TABLE agents (
+			user_id INTEGER NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, school VARCHAR(150) NOT NULL,
+			phone VARCHAR(30) NOT NULL, area VARCHAR(200) NOT NULL, why VARCHAR(1000) NOT NULL,
+			referral_code VARCHAR(40) NOT NULL DEFAULT '', agent_rank VARCHAR(20) NOT NULL DEFAULT 'agent',
+			staff_note VARCHAR(500) NOT NULL DEFAULT '', created_at {TS} NOT NULL, decided_at {TS})`,
+		`CREATE INDEX ix_agents_status ON agents (status, created_at)`,
+		`CREATE TABLE agent_earnings (
+			id {PK}, agent_id INTEGER NOT NULL, kind VARCHAR(20) NOT NULL, ref_id INTEGER NOT NULL,
+			amount INTEGER NOT NULL, note VARCHAR(200) NOT NULL, status VARCHAR(10) NOT NULL,
+			reference VARCHAR(100) NOT NULL DEFAULT '', created_at {TS} NOT NULL, paid_at {TS})`,
+		`CREATE UNIQUE INDEX uq_agent_earnings_ref ON agent_earnings (kind, ref_id)`,
+		`CREATE INDEX ix_agent_earnings_agent ON agent_earnings (agent_id, created_at)`,
+		`CREATE TABLE agent_settings (name VARCHAR(40) NOT NULL PRIMARY KEY, amount INTEGER NOT NULL)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.
