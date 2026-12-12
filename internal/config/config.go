@@ -54,6 +54,9 @@ type Settings struct {
 	PaystackSecretKey string
 	// PlatformFeePercent is Cribby's cut of each sale, taken from the seller's side.
 	PlatformFeePercent int
+	// PaystackCurrencies are the currencies the Paystack account can charge (comma-separated, e.g.
+	// "NGN,GHS"). Each country needs Paystack switched on for it; others can't pay through Cribby yet.
+	PaystackCurrencies []string
 	// OrderAutoReleaseDays: after the seller says they handed it over, the buyer has this long to object before the money is released.
 	OrderAutoReleaseDays int
 	// PaymentReturnURL is the page the buyer lands on after paying.
@@ -106,6 +109,7 @@ func Load() *Settings {
 
 		PaystackSecretKey:    str("PAYSTACK_SECRET_KEY", ""),
 		PlatformFeePercent:   integer("PLATFORM_FEE_PERCENT", 5),
+		PaystackCurrencies:   strings.Split(strings.ToUpper(strings.ReplaceAll(str("PAYSTACK_CURRENCIES", "NGN"), " ", "")), ","),
 		OrderAutoReleaseDays: integer("ORDER_AUTO_RELEASE_DAYS", 3),
 		PaymentReturnURL:     str("PAYMENT_RETURN_URL", "https://www.cribby.space/payment-done"),
 

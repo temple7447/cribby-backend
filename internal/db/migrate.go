@@ -558,6 +558,19 @@ var goMigrations = []struct {
 		`CREATE INDEX ix_agent_earnings_agent ON agent_earnings (agent_id, created_at)`,
 		`CREATE TABLE agent_settings (name VARCHAR(40) NOT NULL PRIMARY KEY, amount INTEGER NOT NULL)`,
 	}},
+	// Cribby serves any African country: schools, people, homes and marketplace items get a country
+	// (everything before this was Nigerian), and payments remember their currency.
+	{"039_countries", []string{
+		`ALTER TABLE schools ADD COLUMN country VARCHAR(2) NOT NULL DEFAULT 'NG'`,
+		`ALTER TABLE users ADD COLUMN country VARCHAR(2) NOT NULL DEFAULT 'NG'`,
+		`ALTER TABLE listings ADD COLUMN country VARCHAR(2) NOT NULL DEFAULT 'NG'`,
+		`ALTER TABLE market_items ADD COLUMN country VARCHAR(2) NOT NULL DEFAULT 'NG'`,
+		`ALTER TABLE orders ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT 'NGN'`,
+		`ALTER TABLE deposits ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT 'NGN'`,
+		`ALTER TABLE agent_earnings ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT 'NGN'`,
+		`CREATE INDEX ix_schools_country ON schools (country)`,
+		`CREATE INDEX ix_listings_country ON listings (country)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"campus-backend/internal/ai"
+	"campus-backend/internal/country"
 	"campus-backend/internal/model"
 	"campus-backend/internal/store"
 )
@@ -93,7 +94,7 @@ func (s *Server) adminReviewReport(w http.ResponseWriter, r *http.Request) error
 	return nil
 }
 
-const reviewSystemPrompt = `You are a trust-and-safety assistant for Cribby, a student housing and roommate app in Nigeria. A moderator will read your suggestion and make the final decision — you never act on your own.
+const reviewSystemPrompt = `You are a trust-and-safety assistant for Cribby, a student housing and roommate app for students in Africa (Nigeria, Ghana, Kenya, South Africa and more). A moderator will read your suggestion and make the final decision — you never act on your own.
 
 You receive one student REPORT about a listing, a roommate profile or a user, plus evidence gathered by the system.
 
@@ -193,13 +194,13 @@ func (s *Server) reportEvidence(ctx context.Context, report *model.Report) (stri
 				return "", nil, err
 			} else if n > 0 {
 				signals["market_median_price_per"], signals["market_sample"] = med, n
-				marketNote = fmt.Sprintf("MARKET CONTEXT (our own other %q listings): median ₦%d per person/month across %d listing(s)%s. This listing asks ₦%d.\n",
-					l.Type, med, n, map[bool]string{true: " — a small sample, so treat it loosely", false: ""}[n < 5], l.PricePer)
+				marketNote = fmt.Sprintf("MARKET CONTEXT (our own other %q listings): median %s per person/month across %d listing(s)%s. This listing asks %s.\n",
+					l.Type, country.Money(l.Country, med), n, map[bool]string{true: " — a small sample, so treat it loosely", false: ""}[n < 5], country.Money(l.Country, l.PricePer))
 			} else {
 				marketNote = "MARKET CONTEXT: none available (no comparable listings) — do not judge the price.\n"
 			}
-			fmt.Fprintf(&b, "Listing: %s\nType: %s | ₦%d per person/month | ₦%d total/month | deposit ₦%d | %d min walk to campus\nVerified listing: %v | landlord: %s (verified: %v, response rate %d%%)\nPhotos: %d | amenities: %s | rating %.1f from %d reviews | listed %s ago",
-				l.Title, l.Type, l.PricePer, l.Total, l.Deposit, l.Walk, l.Verified, l.LandlordName, l.LandlordVerified,
+			fmt.Fprintf(&b, "Listing: %s (%s)\nType: %s | %s per person/month | %s total/month | deposit %s | %d min walk to campus\nVerified listing: %v | landlord: %s (verified: %v, response rate %d%%)\nPhotos: %d | amenities: %s | rating %.1f from %d reviews | listed %s ago",
+				l.Title, country.Get(l.Country).Name, l.Type, country.Money(l.Country, l.PricePer), country.Money(l.Country, l.Total), country.Money(l.Country, l.Deposit), l.Walk, l.Verified, l.LandlordName, l.LandlordVerified,
 				l.LandlordResponseRate, len(l.Photos), strings.Join(l.Amenities, ", "), l.Rating, l.Reviews, humanAge(time.Since(l.CreatedAt.Time)))
 		}
 	case "roommate_profile":
@@ -212,7 +213,7 @@ func (s *Server) reportEvidence(ctx context.Context, report *model.Report) (stri
 			signals["target_exists"] = false
 		} else {
 			signals["target_exists"], signals["target_visibility"] = true, rp.Visibility
-			fmt.Fprintf(&b, "Roommate profile: %s, age %d, %s (%s)\nBudget ₦%d–₦%d | visibility: %s | owner email verified: %v | profile photo: %v\nBio: %s\nLooking for: %s\nTags: %s",
+			fmt.Fprintf(&b, "Roommate profile: %s, age %d, %s (%s)\nBudget %d–%d a month (local currency) | visibility: %s | owner email verified: %v | profile photo: %v\nBio: %s\nLooking for: %s\nTags: %s",
 				rp.Name, rp.Age, rp.School, rp.Year, rp.BudgetMin, rp.BudgetMax, rp.Visibility, rp.Verified, rp.BannerURL != nil,
 				truncate(rp.Bio, 600), truncate(rp.LookingFor, 400), strings.Join(rp.Tags, ", "))
 		}
@@ -247,7 +248,7 @@ func hasConcreteDetails(r *model.Report) bool {
 // marketMedian is the median per-person price of the other visible listings of the
 // same type, so the model judges "too cheap" against real data instead of guessing.
 func (s *Server) marketMedian(ctx context.Context, l *model.Listing) (median, n int, err error) {
-	all, err := store.SearchListings(ctx, s.DB.Executor, store.ListingSearch{})
+	all, err := store.SearchListings(ctx, s.DB.Executor, store.ListingSearch{Country: l.Country}) // compare only with homes in the same country (and currency)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -375,7 +376,7 @@ func (s *Server) adminChat(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-const adminChatPrompt = `You are Cribby Admin AI, an operations assistant for the moderators of Cribby, a student housing and roommate app in Nigeria.
+const adminChatPrompt = `You are Cribby Admin AI, an operations assistant for the moderators of Cribby, a student housing and roommate app for students in Africa (Nigeria, Ghana, Kenya, South Africa and more).
 
 - Answer ONLY from the PLATFORM SNAPSHOT below. It is live data as of now. If the answer is not in it, say you don't have that information — never guess or invent numbers, names or ids.
 - Help the moderator prioritise: oldest and most-reported items first, and anything that looks like a scam or safety risk.

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"campus-backend/internal/country"
 	"context"
 	"net/http"
 
@@ -14,7 +15,7 @@ import (
 // offset.
 func (s *Server) listSchools(w http.ResponseWriter, r *http.Request) error {
 	q := newQuery(r)
-	f := store.SchoolSearch{Q: q.str("q"), Type: q.str("type"), State: q.str("state"), Limit: 100}
+	f := store.SchoolSearch{Q: q.str("q"), Type: q.str("type"), State: q.str("state"), Country: q.str("country"), Limit: 100}
 	if n := q.optInt("limit"); n != nil {
 		f.Limit = *n
 	}
@@ -72,3 +73,9 @@ func (s *Server) schoolOrigin(ctx context.Context, id *int) (lat, lng *float64, 
 }
 
 var _ = model.School{}
+
+// listCountries: GET /countries — every African country Cribby serves, with currency and phone code.
+func (s *Server) listCountries(w http.ResponseWriter, r *http.Request) error {
+	writeJSON(w, http.StatusOK, country.All)
+	return nil
+}

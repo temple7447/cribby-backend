@@ -58,7 +58,7 @@ func (in *marketInput) clean() error {
 		return httpErr(http.StatusUnprocessableEntity, "Choose a condition")
 	}
 	if in.Price < 0 || in.Price > maxMarketPrice {
-		return httpErr(http.StatusUnprocessableEntity, "Enter a price in naira (0 for free)")
+		return httpErr(http.StatusUnprocessableEntity, "Enter a price (0 for free)")
 	}
 	if in.ContactPhone = normalizePhone(in.ContactPhone); in.ContactPhone == "" {
 		return httpErr(http.StatusUnprocessableEntity, "Enter a phone number buyers can reach you on")
@@ -207,7 +207,7 @@ func (s *Server) createMarketItem(w http.ResponseWriter, r *http.Request) error 
 	}
 	id, err := store.CreateMarketItem(ctx, ex, model.MarketItem{UserID: user.ID, Title: in.Title, Description: in.Description, Category: in.Category,
 		Condition: in.Condition, Price: in.Price, Latitude: in.Latitude, Longitude: in.Longitude, Area: in.Area,
-		ContactPhone: in.ContactPhone, LeavingSoon: in.LeavingSoon})
+		ContactPhone: in.ContactPhone, LeavingSoon: in.LeavingSoon, Country: user.Country})
 	if err != nil {
 		return err
 	}

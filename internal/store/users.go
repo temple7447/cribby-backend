@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 )
@@ -12,7 +13,7 @@ import (
 const userCols = `id, email, hashed_password, name, school, avatar_emoji, avatar_url, avatar_public_id,
 	verification_status, verification_code_hash, verification_code_expires_at, verification_code_last_sent_at,
 	password_reset_code_hash, password_reset_code_expires_at, password_reset_code_last_sent_at,
-	is_admin, is_suspended, created_at, school_id, last_login_at, last_active_at, display_name, staff_role`
+	is_admin, is_suspended, created_at, school_id, last_login_at, last_active_at, display_name, staff_role, country`
 
 // scanUser reads a row of userCols; the targets live in userTargets so the two can't drift apart.
 func scanUser(s rowScanner) (model.User, error) {
@@ -66,10 +67,16 @@ func UpdateUserProfile(ctx context.Context, ex db.Executor, id int, name, school
 	return err
 }
 
+// SetUserCountry records the country a person lives or studies in (prices, schools and AI follow it).
+func SetUserCountry(ctx context.Context, ex db.Executor, id int, code string) error {
+	_, err := ex.Exec(ctx, `UPDATE users SET country = ? WHERE id = ?`, country.Normalize(code), id)
+	return err
+}
+
 // SetUserSchool records the chosen school and keeps the free-text `school`
 // name (shown across the app) in step with it.
 func SetUserSchool(ctx context.Context, ex db.Executor, id int, s *model.School) error {
-	_, err := ex.Exec(ctx, `UPDATE users SET school_id = ?, school = ? WHERE id = ?`, s.ID, s.Name, id)
+	_, err := ex.Exec(ctx, `UPDATE users SET school_id = ?, school = ?, country = ? WHERE id = ?`, s.ID, s.Name, country.Normalize(s.Country), id)
 	return err
 }
 

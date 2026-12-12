@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/geo"
 	"campus-backend/internal/google"
 	"campus-backend/internal/model"
@@ -157,7 +158,7 @@ func (s *Server) mapsRoute(w http.ResponseWriter, r *http.Request) error {
 		s.log.Warn("google route failed, using estimate", "err", err)
 	}
 	// Estimate: roads are ~30% longer than the straight line; walking ~5 km/h,
-	// driving ~25 km/h in Nigerian city traffic.
+	// driving ~25 km/h in African city traffic.
 	road := geo.Round2(straight * 1.3)
 	speed := map[string]float64{"walk": 5, "drive": 25, "transit": 18}[mode]
 	mins := int(road/speed*60 + 0.5)
@@ -451,8 +452,9 @@ func (s *Server) refineSchool(ctx context.Context, sc *model.School) *model.Scho
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	query := strings.Join(nonEmpty(sc.Name, sc.Town, sc.State, "Nigeria"), ", ")
-	places, err := s.maps.SearchText(ctx, query, 1)
+	c := country.Get(sc.Country)
+	query := strings.Join(nonEmpty(sc.Name, sc.Town, sc.State, c.Name), ", ")
+	places, err := s.maps.SearchText(ctx, query, c.Code, 1)
 	if err != nil || len(places) == 0 || places[0].Latitude == nil {
 		if err != nil {
 			s.log.Warn("refining school failed", "school", sc.Name, "err", err)
@@ -460,7 +462,7 @@ func (s *Server) refineSchool(ctx context.Context, sc *model.School) *model.Scho
 		return sc
 	}
 	lat, lng := *places[0].Latitude, *places[0].Longitude
-	if lat < 4 || lat > 14.8 || lng < 2.6 || lng > 14.8 { // must be inside Nigeria
+	if c.Code == "NG" && (lat < 4 || lat > 14.8 || lng < 2.6 || lng > 14.8) { // must be inside Nigeria
 		return sc
 	}
 	if sc.Latitude != nil && geo.HaversineKM(*sc.Latitude, *sc.Longitude, lat, lng) > 300 {

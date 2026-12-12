@@ -240,15 +240,15 @@ const summaryMask = "places.id,places.displayName,places.formattedAddress,places
 const basicMask = "places.id,places.displayName,places.formattedAddress,places.location"
 
 // SearchText finds places by free text ("University of Lagos, Akoka, Lagos, Nigeria"),
-// biased to Nigeria. Used to pin schools to exact map locations, so it requests
+// biased to the given country (ISO code, e.g. NG). Used to pin schools to exact map locations, so it requests
 // only the cheap basic fields.
-func (c *Client) SearchText(ctx context.Context, query string, max int) ([]Place, error) {
-	v, err := c.cached("text|"+query+"|"+strconv.Itoa(max), func() (any, error) {
+func (c *Client) SearchText(ctx context.Context, query, region string, max int) ([]Place, error) {
+	v, err := c.cached("text|"+region+"|"+query+"|"+strconv.Itoa(max), func() (any, error) {
 		var out struct {
 			Places []gPlace `json:"places"`
 		}
 		err := c.do(ctx, http.MethodPost, c.PlacesURL+"/places:searchText", basicMask,
-			map[string]any{"textQuery": query, "regionCode": "NG", "maxResultCount": max}, &out)
+			map[string]any{"textQuery": query, "regionCode": region, "maxResultCount": max}, &out)
 		places := make([]Place, 0, len(out.Places))
 		for _, g := range out.Places {
 			places = append(places, g.toPlace())
@@ -271,7 +271,7 @@ func (c *Client) SearchNear(ctx context.Context, query string, lat, lng, radiusM
 			Places []gPlace `json:"places"`
 		}
 		err := c.do(ctx, http.MethodPost, c.PlacesURL+"/places:searchText", summaryMask, map[string]any{
-			"textQuery": query, "regionCode": "NG", "maxResultCount": max,
+			"textQuery": query, "maxResultCount": max,
 			"locationBias": map[string]any{"circle": map[string]any{
 				"center": map[string]float64{"latitude": lat, "longitude": lng}, "radius": radiusM}},
 		}, &out)

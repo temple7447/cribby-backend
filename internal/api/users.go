@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 	"campus-backend/internal/security"
@@ -32,12 +33,21 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
 		School      *string `json:"school"`
 		AvatarEmoji *string `json:"avatar_emoji"`
 		SchoolID    *int    `json:"school_id"`
+		Country     *string `json:"country"` // ISO code; choosing a school sets it too
 	}
 	if err := bindJSON(r, &p); err != nil {
 		return err
 	}
 	// Choosing a school also sets the display name, so any free-text `school`
 	// sent alongside is ignored in favour of the chosen school's name.
+	if p.Country != nil && p.SchoolID == nil {
+		if !country.Valid(*p.Country) {
+			return httpErr(http.StatusUnprocessableEntity, "Choose a country from the list")
+		}
+		if err := store.SetUserCountry(r.Context(), s.DB.Executor, user.ID, *p.Country); err != nil {
+			return err
+		}
+	}
 	if p.SchoolID != nil {
 		picked, err := store.SchoolByID(r.Context(), s.DB.Executor, *p.SchoolID)
 		if err != nil {

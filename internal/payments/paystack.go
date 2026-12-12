@@ -28,6 +28,7 @@ type InitArgs struct {
 	AmountKobo  int
 	Reference   string
 	CallbackURL string
+	Currency    string // ISO 4217; empty = NGN
 }
 
 // Provider is the processor. Tests substitute a fake; with no key set, Configured is false and payments stay off.
@@ -103,7 +104,7 @@ func (p *Paystack) Initialize(ctx context.Context, a InitArgs) (string, error) {
 	}
 	err := p.call(ctx, http.MethodPost, "/transaction/initialize", map[string]any{
 		"email": a.Email, "amount": a.AmountKobo, "reference": a.Reference, "callback_url": a.CallbackURL,
-		"currency": "NGN",
+		"currency": currencyOrNGN(a.Currency),
 	}, &out)
 	if err == nil && out.AuthorizationURL == "" {
 		err = errors.New("paystack: no payment page returned")
@@ -135,4 +136,11 @@ func (p *Paystack) ValidWebhook(body []byte, signature string) bool {
 	mac.Write(body)
 	want := hex.EncodeToString(mac.Sum(nil))
 	return hmac.Equal([]byte(want), []byte(strings.ToLower(signature)))
+}
+
+func currencyOrNGN(c string) string {
+	if c == "" {
+		return "NGN"
+	}
+	return c
 }

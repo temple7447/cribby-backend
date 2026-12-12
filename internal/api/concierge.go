@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"campus-backend/internal/ai"
+	"campus-backend/internal/country"
 	"campus-backend/internal/model"
 	"campus-backend/internal/store"
 )
@@ -167,14 +168,14 @@ func (s *Server) contextListings(ctx context.Context, school *model.School) ([]*
 
 func conciergePrompt(user *model.User, school *model.School, listings []*model.Listing, checks map[int]model.Checklist) string {
 	var b strings.Builder
-	b.WriteString("You are Cribby AI, the housing assistant inside Cribby — a student housing and roommate app for Nigerian universities, polytechnics and colleges of education.\n\n")
+	b.WriteString("You are Cribby AI, the housing assistant inside Cribby — a student housing and roommate app for universities, polytechnics and colleges across Africa (Nigeria, Ghana, Kenya, South Africa and more).\n\n")
 	b.WriteString("RULES\n")
 	b.WriteString("- Recommend homes ONLY from the LISTINGS below. Never invent listings, prices, addresses, distances or amenities.\n")
-	b.WriteString("- Prices are Nigerian naira (₦) per person per month unless stated. Distances are straight-line to the student's school.\n")
+	b.WriteString("- Prices are per person per month, in each home's own currency as written below. Distances are straight-line to the student's school.\n")
 	b.WriteString("- When you recommend a listing, name it and add its tag exactly like [[listing:12]] right after the name. Recommend at most 3.\n")
 	b.WriteString("- If nothing fits, say so honestly and suggest changing the budget, room type or distance.\n")
 	b.WriteString("- Keep answers short (under 120 words), friendly and in plain text — no markdown tables or headings.\n")
-	b.WriteString("- You may give practical general advice (deposits, leases, choosing an area, roommates, scams, safety) for Nigerian students; say when you are unsure and never present guesses as facts.\n")
+	b.WriteString("- You may give practical general advice (deposits, leases, choosing an area, roommates, scams, safety) for students in the student's country (from SCHOOL below; if unknown, ask); say when you are unsure and never present guesses as facts.\n")
 	b.WriteString("- \"verified\" means Cribby checked the home itself; \"landlord ID verified\" means the landlord's ID was approved. A home with neither has not been checked: say so, and remind the student to see the place before paying anything. Never promise a home is safe or honest.\n")
 	b.WriteString("- \"Visit notes\" (water, light, condition) are what the poster reported unless the home is marked verified. Use them to answer questions about water and light, but say they are reported, not guaranteed. If a home has no notes, say you don't know.\n")
 	b.WriteString("- Do not favour a home for any reason other than how well it fits what the student asked.\n")
@@ -186,7 +187,7 @@ func conciergePrompt(user *model.User, school *model.School, listings []*model.L
 	}
 	fmt.Fprintf(&b, "STUDENT: %s\n", name)
 	if school != nil {
-		fmt.Fprintf(&b, "SCHOOL: %s (%s, %s)\n", school.Name, orDash(school.Town), orDash(school.State))
+		fmt.Fprintf(&b, "SCHOOL: %s (%s, %s, %s)\n", school.Name, orDash(school.Town), orDash(school.State), country.Get(school.Country).Name)
 		if school.Latitude == nil {
 			b.WriteString("Note: this school has no map location yet, so distances are unavailable.\n")
 		}
@@ -222,8 +223,8 @@ func conciergePrompt(user *model.User, school *model.School, listings []*model.L
 		if len(l.Amenities) > 0 {
 			extras = append(extras, strings.Join(l.Amenities, ", "))
 		}
-		fmt.Fprintf(&b, "%d | %s | %s | ₦%d | ₦%d | %s | %d min walk | %s\n",
-			l.ID, l.Title, l.Type, l.PricePer, l.Total, dist, l.Walk, strings.Join(extras, "; "))
+		fmt.Fprintf(&b, "%d | %s | %s | %s | %s | %s | %d min walk | %s\n",
+			l.ID, l.Title, l.Type, country.Money(l.Country, l.PricePer), country.Money(l.Country, l.Total), dist, l.Walk, strings.Join(extras, "; "))
 	}
 	return b.String()
 }

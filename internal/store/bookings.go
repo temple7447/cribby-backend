@@ -21,14 +21,14 @@ func listingTargets(l *model.Listing) []any {
 	return []any{&l.ID, &l.Title, &l.Type, &l.PricePer, &l.Total, &l.UtilitiesMonthly, &l.Deposit, &l.Walk,
 		&l.Latitude, &l.Longitude, &l.Rating, &l.Reviews, &l.Verified, &l.Hot, &l.Video, &l.IsHidden,
 		&l.Grad, &l.Emoji, &l.Amenities, &l.Photos, &l.LandlordName, &l.LandlordVerified,
-		&l.LandlordResponseRate, &l.CreatedAt, &l.OwnerID, &l.Status, &l.Description, &l.Address, &l.ReviewNote, &l.VideoURL, &l.VideoPublicID}
+		&l.LandlordResponseRate, &l.CreatedAt, &l.OwnerID, &l.Status, &l.Description, &l.Address, &l.ReviewNote, &l.VideoURL, &l.VideoPublicID, &l.Country}
 }
 
 func userTargets(u *model.User) []any {
 	return []any{&u.ID, &u.Email, &u.HashedPassword, &u.Name, &u.School, &u.AvatarEmoji, &u.AvatarURL, &u.AvatarPublicID,
 		&u.VerificationStatus, &u.VerificationCodeHash, &u.VerificationCodeExpiresAt, &u.VerificationCodeLastSentAt,
 		&u.PasswordResetCodeHash, &u.PasswordResetExpiresAt, &u.PasswordResetLastSentAt,
-		&u.IsAdmin, &u.IsSuspended, &u.CreatedAt, &u.SchoolID, &u.LastLoginAt, &u.LastActiveAt, &u.DisplayName, &u.StaffRole}
+		&u.IsAdmin, &u.IsSuspended, &u.CreatedAt, &u.SchoolID, &u.LastLoginAt, &u.LastActiveAt, &u.DisplayName, &u.StaffRole, &u.Country}
 }
 
 var bookingJoinCols = prefix("b", bookingCols) + ", " + prefix("l", listingCols)

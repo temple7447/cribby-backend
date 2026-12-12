@@ -1,5 +1,5 @@
-// Package schools embeds the curated list of Nigerian universities,
-// polytechnics and colleges of education (built by schools-data/build_schools.py)
+// Package schools embeds the curated list of universities, polytechnics and colleges
+// (Nigeria first, then Ghana, Kenya, South Africa and more) (built by schools-data/build_schools.py)
 // so every deployment gets the same school directory with no manual import step.
 package schools
 
@@ -19,6 +19,7 @@ var raw []byte
 // the few institutions no source could place on a map.
 type Row struct {
 	Name, Type, State, Town, Funding string
+	Country                          string // ISO code; rows without one are Nigerian
 	Latitude, Longitude              *float64
 	// Confidence is how trustworthy the coordinates are: high/medium come from
 	// Wikidata or a precise search hit; low is the centre of the school's town and
@@ -33,13 +34,18 @@ func Version() string {
 }
 
 func Rows() ([]Row, error) {
-	recs, err := csv.NewReader(strings.NewReader(string(raw))).ReadAll()
+	rd := csv.NewReader(strings.NewReader(string(raw)))
+	rd.FieldsPerRecord = -1 // the country column was added later
+	recs, err := rd.ReadAll()
 	if err != nil {
 		return nil, err
 	}
 	var out []Row
-	for _, r := range recs[1:] { // name,type,state,town,funding,latitude,longitude,confidence,source
-		row := Row{Name: r[0], Type: r[1], State: r[2], Town: r[3], Funding: r[4], Confidence: r[7], Source: r[8]}
+	for _, r := range recs[1:] { // name,type,state,town,funding,latitude,longitude,confidence,source,country
+		row := Row{Name: r[0], Type: r[1], State: r[2], Town: r[3], Funding: r[4], Confidence: r[7], Source: r[8], Country: "NG"}
+		if len(r) > 9 && r[9] != "" {
+			row.Country = r[9]
+		}
 		if lat, err := strconv.ParseFloat(r[5], 64); err == nil {
 			row.Latitude = &lat
 		}

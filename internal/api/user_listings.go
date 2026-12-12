@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/geo"
 	"campus-backend/internal/model"
@@ -48,6 +49,7 @@ type listingInput struct {
 	Address          string   `json:"address"`
 	Description      string   `json:"description"`
 	Amenities        []string `json:"amenities"`
+	Country          string   `json:"country"` // ISO code; defaults to the poster's country
 }
 
 func (in *listingInput) clean() error {
@@ -167,7 +169,7 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 		Deposit: in.Deposit, Walk: s.walkMinutes(ctx, user, *in.Latitude, *in.Longitude),
 		Latitude: in.Latitude, Longitude: in.Longitude, Grad: "from-coral to-sunshine", Emoji: "🏠",
 		Amenities: in.Amenities, LandlordName: publicName(user), LandlordVerified: verified, OwnerID: &owner, Status: status,
-		Description: in.Description, Address: in.Address,
+		Description: in.Description, Address: in.Address, Country: listingCountry(in.Country, user.Country),
 	})
 	if err != nil {
 		return err
@@ -485,4 +487,12 @@ func (s *Server) adminBoostListing(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	return s.respondListing(w, r, id)
+}
+
+// listingCountry is the country a new home is in: the one the poster chose, else their own.
+func listingCountry(chosen, fallback string) string {
+	if country.Valid(chosen) {
+		return country.Normalize(chosen)
+	}
+	return country.Normalize(fallback)
 }

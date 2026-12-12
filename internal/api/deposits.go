@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 	"campus-backend/internal/payments"
@@ -131,8 +132,11 @@ func (s *Server) createDeposit(w http.ResponseWriter, r *http.Request) error {
 	if l == nil || l.OwnerID == nil {
 		return httpErr(http.StatusConflict, "This home isn't managed by a landlord on Cribby, so the deposit can't be paid here")
 	}
+	if !s.paysIn(l.Currency) {
+		return httpErr(http.StatusUnprocessableEntity, "Paying deposits through Cribby isn't available in "+country.Get(l.Country).Name+" yet. Arrange it with the landlord, and only after you have seen the home")
+	}
 	amount := depositAmount(l)
-	if amount < minDepositAmount {
+	if amount < minPayment(l.Currency, minDepositAmount) {
 		return httpErr(http.StatusUnprocessableEntity, "This home has no deposit set. Ask the landlord")
 	}
 	if acct, err := store.PayoutAccountFor(ctx, ex, *l.OwnerID); err != nil {
@@ -150,14 +154,14 @@ func (s *Server) createDeposit(w http.ResponseWriter, r *http.Request) error {
 		return httpErr(http.StatusConflict, "A deposit for this booking is already being held")
 	}
 	fee := feeFor(amount, s.cfg.PlatformFeePercent)
-	d := model.Deposit{BookingID: bookingID, ListingID: listingID, TenantID: user.ID, LandlordID: *l.OwnerID, Title: l.Title,
+	d := model.Deposit{Currency: l.Currency, BookingID: bookingID, ListingID: listingID, TenantID: user.ID, LandlordID: *l.OwnerID, Title: l.Title,
 		Amount: amount, Fee: fee, LandlordAmount: amount - fee, Reference: "cribbydep_" + strings.ReplaceAll(security.NewUUID(), "-", ""),
 		TenantPhone: phone, MoveInDate: moveIn}
 	id, err := store.CreateDeposit(ctx, ex, d)
 	if err != nil {
 		return err
 	}
-	url, err := s.pay.Initialize(ctx, payments.InitArgs{Email: user.Email, AmountKobo: amount * 100, Reference: d.Reference,
+	url, err := s.pay.Initialize(ctx, payments.InitArgs{Email: user.Email, AmountKobo: amount * 100, Reference: d.Reference, Currency: d.Currency,
 		CallbackURL: s.cfg.PaymentReturnURL + "?deposit=" + itoa(id)})
 	if err != nil {
 		_, _ = store.CancelDeposit(ctx, ex, id)
@@ -232,7 +236,7 @@ func (s *Server) applyDepositPayment(ctx context.Context, d *model.Deposit) {
 		s.log.Warn("booking deposit tick not saved", "booking", d.BookingID, "err", err)
 	}
 	s.tell(ctx, d.LandlordID, "A student paid the deposit", "A deposit for your home is being held by Cribby. The home is theirs from the move-in date.", d.Title,
-		"You get ₦"+itoa(d.LandlordAmount)+" (after Cribby's "+itoa(s.cfg.PlatformFeePercent)+"% fee) once the student confirms the move-in.")
+		"You get "+country.MoneyIn(d.Currency, d.LandlordAmount)+" (after Cribby's "+itoa(s.cfg.PlatformFeePercent)+"% fee) once the student confirms the move-in.")
 	s.tell(ctx, d.TenantID, "Deposit received", "Your deposit is safe with Cribby until you've moved in.", d.Title,
 		"After you move in and the home is as described, open the app and tap “I moved in”. If something is wrong, tap “There's a problem”.")
 }
@@ -260,7 +264,7 @@ func (s *Server) releaseDeposit(ctx context.Context, d *model.Deposit, from []st
 	if err != nil || !ok {
 		return false, err
 	}
-	s.tell(ctx, d.LandlordID, "Your deposit is on its way", "The move-in is confirmed. We'll send ₦"+itoa(d.LandlordAmount)+" to your bank account.", d.Title, "Payouts are sent by the Cribby team, usually within a day.")
+	s.tell(ctx, d.LandlordID, "Your deposit is on its way", "The move-in is confirmed. We'll send "+country.MoneyIn(d.Currency, d.LandlordAmount)+" to your bank account.", d.Title, "Payouts are sent by the Cribby team, usually within a day.")
 	return true, nil
 }
 

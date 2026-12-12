@@ -4,13 +4,14 @@ import (
 	"context"
 	"strings"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/geo"
 	"campus-backend/internal/model"
 )
 
 const marketCols = `m.id, m.user_id, m.title, m.description, m.category, m.condition, m.price, m.latitude, m.longitude,
-	m.area, m.contact_phone, m.leaving_soon, m.photos, m.status, m.created_at, m.updated_at, u.display_name, u.name`
+	m.area, m.contact_phone, m.leaving_soon, m.photos, m.status, m.created_at, m.updated_at, u.display_name, u.name, m.country`
 
 const marketFrom = ` FROM market_items m JOIN users u ON u.id = m.user_id `
 
@@ -18,7 +19,8 @@ func scanMarket(s rowScanner) (model.MarketItem, error) {
 	var m model.MarketItem
 	var display, name *string
 	err := s.Scan(&m.ID, &m.UserID, &m.Title, &m.Description, &m.Category, &m.Condition, &m.Price, &m.Latitude, &m.Longitude,
-		&m.Area, &m.ContactPhone, &m.LeavingSoon, &m.Photos, &m.Status, &m.CreatedAt, &m.UpdatedAt, &display, &name)
+		&m.Area, &m.ContactPhone, &m.LeavingSoon, &m.Photos, &m.Status, &m.CreatedAt, &m.UpdatedAt, &display, &name, &m.Country)
+	m.Currency = country.Get(m.Country).Currency
 	d, n := "", ""
 	if display != nil {
 		d = *display
@@ -33,9 +35,9 @@ func scanMarket(s rowScanner) (model.MarketItem, error) {
 func CreateMarketItem(ctx context.Context, ex db.Executor, m model.MarketItem) (int, error) {
 	now := db.Now()
 	return ex.InsertID(ctx, `INSERT INTO market_items (user_id, title, description, category, condition, price, latitude, longitude,
-		area, contact_phone, leaving_soon, photos, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)`,
+		area, contact_phone, leaving_soon, photos, status, created_at, updated_at, country) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?)`,
 		m.UserID, m.Title, m.Description, m.Category, m.Condition, m.Price, m.Latitude, m.Longitude,
-		m.Area, m.ContactPhone, m.LeavingSoon, db.JSONList[model.Photo]{}, now, now)
+		m.Area, m.ContactPhone, m.LeavingSoon, db.JSONList[model.Photo]{}, now, now, country.Normalize(m.Country))
 }
 
 func MarketItemByID(ctx context.Context, ex db.Executor, id int) (*model.MarketItem, error) {

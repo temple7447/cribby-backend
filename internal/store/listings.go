@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/geo"
 	"campus-backend/internal/model"
@@ -13,11 +14,12 @@ import (
 const listingCols = `id, title, type, price_per, total, utilities_monthly, deposit, walk, latitude, longitude,
 	rating, reviews, verified, hot, video, is_hidden, grad, emoji, amenities, photos,
 	landlord_name, landlord_verified, landlord_response_rate, created_at,
-	owner_id, status, description, address, review_note, video_url, video_public_id`
+	owner_id, status, description, address, review_note, video_url, video_public_id, country`
 
 func scanListing(s rowScanner) (model.Listing, error) {
 	var l model.Listing
 	err := s.Scan(listingTargets(&l)...)
+	l.Currency = country.Get(l.Country).Currency
 	return l, err
 }
 
@@ -37,6 +39,7 @@ type ListingSearch struct {
 	VerifiedLandlordOnly bool     // the landlord's ID was approved
 	Water                string   // tap | borehole | well | running (tap or borehole)
 	Power                string   // always | most (always, or most of the day)
+	Country              string   // ISO code; empty = every country
 }
 
 // SearchListings is the public search: only approved, unhidden listings.
@@ -57,6 +60,9 @@ func SearchListings(ctx context.Context, ex db.Executor, f ListingSearch) ([]*mo
 	}
 	if f.VerifiedOnly {
 		where, args = append(where, "verified = ?"), append(args, true)
+	}
+	if f.Country != "" {
+		where, args = append(where, "country = ?"), append(args, country.Normalize(f.Country))
 	}
 	if f.VerifiedLandlordOnly {
 		where, args = append(where, "landlord_verified = ?"), append(args, true)
@@ -135,12 +141,12 @@ func CreateListing(ctx context.Context, ex db.Executor, l *model.Listing) (*mode
 	}
 	id, err := ex.InsertID(ctx, `INSERT INTO listings (title, type, price_per, total, utilities_monthly, deposit, walk,
 		latitude, longitude, rating, reviews, verified, hot, video, is_hidden, grad, emoji, amenities, photos,
-		landlord_name, landlord_verified, landlord_response_rate, owner_id, status, description, address)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		landlord_name, landlord_verified, landlord_response_rate, owner_id, status, description, address, country)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		l.Title, l.Type, l.PricePer, l.Total, l.UtilitiesMonthly, l.Deposit, l.Walk,
 		l.Latitude, l.Longitude, l.Rating, l.Reviews, l.Verified, l.Hot, l.Video, false, l.Grad, l.Emoji,
 		l.Amenities, l.Photos, l.LandlordName, l.LandlordVerified, l.LandlordResponseRate,
-		l.OwnerID, status, l.Description, l.Address)
+		l.OwnerID, status, l.Description, l.Address, country.Normalize(l.Country))
 	if err != nil {
 		return nil, err
 	}

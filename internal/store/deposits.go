@@ -9,22 +9,22 @@ import (
 
 const depositCols = `id, booking_id, listing_id, tenant_id, landlord_id, title, amount, fee, landlord_amount, status, reference,
 	payment_url, tenant_phone, move_in_date, dispute_reason, resolution_note, payout_status, payout_reference,
-	created_at, updated_at, paid_at, auto_release_at, completed_at`
+	created_at, updated_at, paid_at, auto_release_at, completed_at, currency`
 
 func scanDeposit(s rowScanner) (model.Deposit, error) {
 	var d model.Deposit
 	err := s.Scan(&d.ID, &d.BookingID, &d.ListingID, &d.TenantID, &d.LandlordID, &d.Title, &d.Amount, &d.Fee, &d.LandlordAmount,
 		&d.Status, &d.Reference, &d.PaymentURL, &d.TenantPhone, &d.MoveInDate, &d.DisputeReason, &d.ResolutionNote,
-		&d.PayoutStatus, &d.PayoutReference, &d.CreatedAt, &d.UpdatedAt, &d.PaidAt, &d.AutoReleaseAt, &d.CompletedAt)
+		&d.PayoutStatus, &d.PayoutReference, &d.CreatedAt, &d.UpdatedAt, &d.PaidAt, &d.AutoReleaseAt, &d.CompletedAt, &d.Currency)
 	return d, err
 }
 
 func CreateDeposit(ctx context.Context, ex db.Executor, d model.Deposit) (int, error) {
 	now := db.Now()
 	return ex.InsertID(ctx, `INSERT INTO deposits (booking_id, listing_id, tenant_id, landlord_id, title, amount, fee, landlord_amount,
-		status, reference, tenant_phone, move_in_date, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'awaiting_payment',?,?,?,?,?)`,
+		status, reference, tenant_phone, move_in_date, created_at, updated_at, currency) VALUES (?,?,?,?,?,?,?,?,'awaiting_payment',?,?,?,?,?,?)`,
 		d.BookingID, d.ListingID, d.TenantID, d.LandlordID, d.Title, d.Amount, d.Fee, d.LandlordAmount, d.Reference,
-		d.TenantPhone, d.MoveInDate, now, now)
+		d.TenantPhone, d.MoveInDate, now, now, currencyOr(d.Currency))
 }
 
 func DepositByID(ctx context.Context, ex db.Executor, id int) (*model.Deposit, error) {

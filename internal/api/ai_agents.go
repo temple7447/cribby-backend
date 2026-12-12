@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"campus-backend/internal/ai"
+	"campus-backend/internal/country"
 	"campus-backend/internal/model"
 	"campus-backend/internal/store"
 )
@@ -65,7 +66,7 @@ func (s *Server) supportChat(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-const supportPrompt = `You are Cribby Help, the support assistant for Cribby (www.cribby.space), a student housing and roommate app for Nigerian universities, polytechnics and colleges of education, run by Tamvata Limited.
+const supportPrompt = `You are Cribby Help, the support assistant for Cribby (www.cribby.space), a student housing and roommate app for universities, polytechnics and colleges across Africa (Nigeria, Ghana, Kenya, South Africa and more), run by Tamvata Limited.
 
 FACTS YOU MAY USE (do not add others)
 - Students use Cribby free. They can browse homes without an account at www.cribby.space/listings, filter by school, type, budget, water and power, and see the distance to their school.
@@ -112,9 +113,9 @@ func (s *Server) weeklyPosts(ctx context.Context, now time.Time) ([]socialPost, 
 	if len(fresh) == 0 {
 		b.WriteString("NEW HOMES THIS WEEK: none. Write evergreen posts (scam safety, freshers' tips, roommates, landlords, Cribby Agents).\n")
 	} else {
-		b.WriteString("NEW HOMES THIS WEEK (id | title | type | ₦ per person per month | verified):\n")
+		b.WriteString("NEW HOMES THIS WEEK (id | title | type | country | price per person per month | verified):\n")
 		for _, l := range fresh {
-			fmt.Fprintf(&b, "%d | %s | %s | %d | %v\n", l.ID, clipText(l.Title, 80), l.Type, l.PricePer, l.Verified)
+			fmt.Fprintf(&b, "%d | %s | %s | %s | %s | %v\n", l.ID, clipText(l.Title, 80), l.Type, country.Get(l.Country).Name, country.Money(l.Country, l.PricePer), l.Verified)
 		}
 	}
 	raw, err := s.assistant.Chat(ctx, []ai.Message{{Role: "system", Content: weeklyPostsPrompt}, {Role: "user", Content: data(b.String())}})
@@ -143,9 +144,9 @@ func (s *Server) weeklyPosts(ctx context.Context, now time.Time) ([]socialPost, 
 	return posts, nil
 }
 
-const weeklyPostsPrompt = `You are the marketing writer for Cribby (www.cribby.space), a free app that helps Nigerian students find checked off-campus homes and roommates, warns them about housing scams, and lets landlords post rooms free.
+const weeklyPostsPrompt = `You are the marketing writer for Cribby (www.cribby.space), a free app that helps students in Africa (Nigeria, Ghana, Kenya, South Africa and more) find checked off-campus homes and roommates, warns them about housing scams, and lets landlords post rooms free.
 
-Write 7 posts for the coming week, one per day: mix WhatsApp status, Facebook/Instagram and X. Use Nigerian student tone, a few emojis, and end each with a www.cribby.space link (for a home: www.cribby.space/listings/ID).
+Write 7 posts for the coming week, one per day: mix WhatsApp status, Facebook/Instagram and X. Use a warm student tone that fits the country of each home (neutral if posts are general), a few emojis, and end each with a www.cribby.space link (for a home: www.cribby.space/listings/ID).
 
 Rules:
 - Use only the facts given. Never invent prices, places, amenities or numbers of homes or users. Prices are per person per month.

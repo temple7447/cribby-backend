@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 	"campus-backend/internal/security"
@@ -38,6 +39,7 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) error {
 		School      string `json:"school"`
 		SchoolID    *int   `json:"school_id"` // optional: a school picked from /schools
 		Ref         string `json:"ref"`       // optional: a group leader's referral code
+		Country     string `json:"country"`   // optional ISO code; the chosen school's country wins
 	}{School: "State University"}
 	if err := bindJSON(r, &p); err != nil {
 		return err
@@ -75,6 +77,10 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) error {
 			return httpErr(http.StatusBadRequest, "Unknown school_id")
 		}
 		p.School = picked.Name
+		p.Country = picked.Country
+	}
+	if p.Country != "" && !country.Valid(p.Country) {
+		return httpErr(http.StatusUnprocessableEntity, "Choose a country from the list")
 	}
 	hash, err := security.HashPassword(p.Password)
 	if err != nil {
@@ -91,6 +97,12 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err != nil {
 		return err
+	}
+	if p.Country != "" {
+		if err := store.SetUserCountry(ctx, s.DB.Executor, user.ID, p.Country); err != nil {
+			return err
+		}
+		user.Country = country.Normalize(p.Country)
 	}
 	s.attachReferral(r, user.ID, p.Ref)
 	s.recordLogin(r.Context(), user)

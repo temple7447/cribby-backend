@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 )
@@ -22,6 +24,7 @@ type Agent struct {
 	Why          string   `json:"why"`
 	ReferralCode string   `json:"referral_code"`
 	Rank         string   `json:"rank"`
+	Country      string   `json:"country"` // the agent's country (rewards are paid in its currency)
 	StaffNote    string   `json:"staff_note"`
 	CreatedAt    db.Time  `json:"created_at"`
 	DecidedAt    *db.Time `json:"decided_at"`
@@ -34,12 +37,12 @@ type Agent struct {
 }
 
 const agentCols = `a.user_id, COALESCE(u.name, ''), COALESCE(u.email, ''), a.status, a.school, a.phone, a.area, a.why,
-	a.referral_code, a.agent_rank, a.staff_note, a.created_at, a.decided_at`
+	a.referral_code, a.agent_rank, a.staff_note, a.created_at, a.decided_at, COALESCE(u.country, 'NG')`
 
 func scanAgent(s rowScanner) (Agent, error) {
 	var a Agent
 	err := s.Scan(&a.UserID, &a.Name, &a.Email, &a.Status, &a.School, &a.Phone, &a.Area, &a.Why,
-		&a.ReferralCode, &a.Rank, &a.StaffNote, &a.CreatedAt, &a.DecidedAt)
+		&a.ReferralCode, &a.Rank, &a.StaffNote, &a.CreatedAt, &a.DecidedAt, &a.Country)
 	return a, err
 }
 
@@ -161,18 +164,39 @@ func ReferrerAgent(ctx context.Context, ex db.Executor, userID int) (int, error)
 
 /* ---------- money ---------- */
 
-// AgentSettings are the reward amounts in naira, editable from the dashboard.
+// AgentSettings are the reward amounts for one country, in its currency, editable from the dashboard.
+// Nigeria has defaults; any other country is closed to agents until its amounts are set.
 type AgentSettings struct {
-	BookingReward int `json:"booking_reward"`
-	HomeBonus     int `json:"home_bonus"`
-	LandlordBonus int `json:"landlord_bonus"`
-	ReferralBonus int `json:"referral_bonus"`
+	Country       string `json:"country"`
+	Currency      string `json:"currency"`
+	Open          bool   `json:"open"` // agents can apply in this country
+	BookingReward int    `json:"booking_reward"`
+	HomeBonus     int    `json:"home_bonus"`
+	LandlordBonus int    `json:"landlord_bonus"`
+	ReferralBonus int    `json:"referral_bonus"`
 }
 
 var DefaultAgentSettings = AgentSettings{BookingReward: 4000, HomeBonus: 750, LandlordBonus: 2000, ReferralBonus: 2000}
 
-func GetAgentSettings(ctx context.Context, ex db.Executor) (AgentSettings, error) {
-	s := DefaultAgentSettings
+// settingKey is how a reward is stored: Nigeria keeps the original plain names, others are "GH:booking_reward".
+func settingKey(code, name string) string {
+	if code == country.Default {
+		return name
+	}
+	return code + ":" + name
+}
+
+func GetAgentSettings(ctx context.Context, ex db.Executor, code string) (AgentSettings, error) {
+	code = country.Normalize(code)
+	s := AgentSettings{}
+	if code == country.Default {
+		s = DefaultAgentSettings
+	}
+	s.Country, s.Currency = code, country.Get(code).Currency
+	prefix := ""
+	if code != country.Default {
+		prefix = code + ":"
+	}
 	rows, err := ex.Query(ctx, `SELECT name, amount FROM agent_settings`)
 	if err != nil {
 		return s, err
@@ -183,6 +207,14 @@ func GetAgentSettings(ctx context.Context, ex db.Executor) (AgentSettings, error
 		var amount int
 		if err := rows.Scan(&name, &amount); err != nil {
 			return s, err
+		}
+		if prefix != "" {
+			if !strings.HasPrefix(name, prefix) {
+				continue
+			}
+			name = strings.TrimPrefix(name, prefix)
+		} else if strings.Contains(name, ":") {
+			continue
 		}
 		switch name {
 		case "booking_reward":
@@ -195,11 +227,14 @@ func GetAgentSettings(ctx context.Context, ex db.Executor) (AgentSettings, error
 			s.ReferralBonus = amount
 		}
 	}
+	s.Open = s.BookingReward > 0
 	return s, rows.Err()
 }
 
-func SaveAgentSettings(ctx context.Context, ex db.Executor, s AgentSettings) error {
-	for name, v := range map[string]int{"booking_reward": s.BookingReward, "home_bonus": s.HomeBonus, "landlord_bonus": s.LandlordBonus, "referral_bonus": s.ReferralBonus} {
+func SaveAgentSettings(ctx context.Context, ex db.Executor, code string, s AgentSettings) error {
+	code = country.Normalize(code)
+	for n, v := range map[string]int{"booking_reward": s.BookingReward, "home_bonus": s.HomeBonus, "landlord_bonus": s.LandlordBonus, "referral_bonus": s.ReferralBonus} {
+		name := settingKey(code, n)
 		if _, err := ex.Exec(ctx, `DELETE FROM agent_settings WHERE name = ?`, name); err != nil {
 			return err
 		}
@@ -218,6 +253,7 @@ type AgentEarning struct {
 	Kind      string   `json:"kind"` // booking, home, landlord, referral
 	RefID     int      `json:"ref_id"`
 	Amount    int      `json:"amount"`
+	Currency  string   `json:"currency"` // ISO 4217
 	Note      string   `json:"note"`
 	Status    string   `json:"status"` // owed, paid
 	Reference string   `json:"reference"`
@@ -226,24 +262,24 @@ type AgentEarning struct {
 }
 
 // AddEarning records one reward; a second one for the same thing is ignored. Reports whether it was new.
-func AddEarning(ctx context.Context, ex db.Executor, agentID int, kind string, refID, amount int, note string) (bool, error) {
+func AddEarning(ctx context.Context, ex db.Executor, agentID int, kind string, refID, amount int, currency, note string) (bool, error) {
 	var n int
 	if err := ex.QueryRow(ctx, `SELECT COUNT(*) FROM agent_earnings WHERE kind = ? AND ref_id = ?`, kind, refID).Scan(&n); err != nil || n > 0 {
 		return false, err
 	}
-	_, err := ex.Exec(ctx, `INSERT INTO agent_earnings (agent_id, kind, ref_id, amount, note, status, created_at) VALUES (?,?,?,?,?,?,?)`,
-		agentID, kind, refID, amount, note, "owed", db.Now())
+	_, err := ex.Exec(ctx, `INSERT INTO agent_earnings (agent_id, kind, ref_id, amount, note, status, created_at, currency) VALUES (?,?,?,?,?,?,?,?)`,
+		agentID, kind, refID, amount, note, "owed", db.Now(), currency)
 	if db.IsUniqueViolation(err) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-const earningCols = `e.id, e.agent_id, COALESCE(u.name, ''), e.kind, e.ref_id, e.amount, e.note, e.status, e.reference, e.created_at, e.paid_at`
+const earningCols = `e.id, e.agent_id, COALESCE(u.name, ''), e.kind, e.ref_id, e.amount, e.note, e.status, e.reference, e.created_at, e.paid_at, e.currency`
 
 func scanEarning(s rowScanner) (AgentEarning, error) {
 	var e AgentEarning
-	err := s.Scan(&e.ID, &e.AgentID, &e.AgentName, &e.Kind, &e.RefID, &e.Amount, &e.Note, &e.Status, &e.Reference, &e.CreatedAt, &e.PaidAt)
+	err := s.Scan(&e.ID, &e.AgentID, &e.AgentName, &e.Kind, &e.RefID, &e.Amount, &e.Note, &e.Status, &e.Reference, &e.CreatedAt, &e.PaidAt, &e.Currency)
 	return e, err
 }
 

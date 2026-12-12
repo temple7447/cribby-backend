@@ -6,16 +6,17 @@ import (
 	"errors"
 	"strings"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 	"campus-backend/internal/schools"
 )
 
-const schoolCols = `id, name, type, state, town, funding, latitude, longitude, confidence, source, google_place_id`
+const schoolCols = `id, name, type, state, town, funding, latitude, longitude, confidence, source, google_place_id, country`
 
 func scanSchool(s rowScanner) (model.School, error) {
 	var x model.School
-	err := s.Scan(&x.ID, &x.Name, &x.Type, &x.State, &x.Town, &x.Funding, &x.Latitude, &x.Longitude, &x.Confidence, &x.Source, &x.GooglePlaceID)
+	err := s.Scan(&x.ID, &x.Name, &x.Type, &x.State, &x.Town, &x.Funding, &x.Latitude, &x.Longitude, &x.Confidence, &x.Source, &x.GooglePlaceID, &x.Country)
 	return x, err
 }
 
@@ -25,6 +26,7 @@ func SchoolByID(ctx context.Context, ex db.Executor, id int) (*model.School, err
 
 type SchoolSearch struct {
 	Q, Type, State string
+	Country        string // ISO code; empty = every country
 	Limit, Offset  int
 }
 
@@ -40,6 +42,9 @@ func SearchSchools(ctx context.Context, ex db.Executor, f SchoolSearch) ([]model
 	}
 	if f.Type != "" {
 		where, args = append(where, "type = ?"), append(args, f.Type)
+	}
+	if f.Country != "" {
+		where, args = append(where, "country = ?"), append(args, country.Normalize(f.Country))
 	}
 	if f.State != "" {
 		where, args = append(where, ilike("state")), append(args, f.State)
@@ -73,13 +78,13 @@ func SyncSchools(ctx context.Context, d *db.DB) (loaded bool, err error) {
 			switch {
 			case err == nil:
 				// Existing school: refresh it, but never overwrite one a Google lookup pinned.
-				if _, err := tx.Exec(ctx, `UPDATE schools SET type=?, state=?, town=?, funding=?, latitude=?, longitude=?, confidence=?, source=?
-					WHERE id=? AND source <> 'google'`, r.Type, r.State, r.Town, r.Funding, r.Latitude, r.Longitude, r.Confidence, r.Source, id); err != nil {
+				if _, err := tx.Exec(ctx, `UPDATE schools SET type=?, state=?, town=?, funding=?, latitude=?, longitude=?, confidence=?, source=?, country=?
+					WHERE id=? AND source <> 'google'`, r.Type, r.State, r.Town, r.Funding, r.Latitude, r.Longitude, r.Confidence, r.Source, r.Country, id); err != nil {
 					return err
 				}
 			case errors.Is(err, sql.ErrNoRows):
-				if _, err := tx.Exec(ctx, `INSERT INTO schools (name, type, state, town, funding, latitude, longitude, confidence, source)
-					VALUES (?,?,?,?,?,?,?,?,?)`, r.Name, r.Type, r.State, r.Town, r.Funding, r.Latitude, r.Longitude, r.Confidence, r.Source); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO schools (name, type, state, town, funding, latitude, longitude, confidence, source, country)
+					VALUES (?,?,?,?,?,?,?,?,?,?)`, r.Name, r.Type, r.State, r.Town, r.Funding, r.Latitude, r.Longitude, r.Confidence, r.Source, r.Country); err != nil {
 					return err
 				}
 			default:

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 	"campus-backend/internal/payments"
@@ -27,7 +28,7 @@ import (
 // update, so a double tap or a webhook racing a timer can never release or refund twice.
 
 const (
-	minOrderPrice     = 500       // naira
+	minOrderPrice     = 500       // naira (other currencies: see minPayment)
 	payWindow         = time.Hour // how long a started payment blocks other buyers
 	handoverDeadline  = 7 * 24 * time.Hour
 	maxDisputeReason  = 500
@@ -35,6 +36,24 @@ const (
 )
 
 func (s *Server) canTakePayments() bool { return s.pay != nil && s.pay.Configured() }
+
+// paysIn reports whether Cribby can take payments in a currency (Paystack is switched on per country).
+func (s *Server) paysIn(currency string) bool {
+	for _, c := range s.cfg.PaystackCurrencies {
+		if c == currency {
+			return true
+		}
+	}
+	return false
+}
+
+// minPayment is the smallest amount worth charging; naira keeps its old ₦500 floor.
+func minPayment(currency string, naira int) int {
+	if currency == "" || currency == "NGN" {
+		return naira
+	}
+	return 1
+}
 
 // feeFor is Cribby's cut: a percentage of the price, rounded to the nearest naira.
 func feeFor(price, percent int) int { return (price*percent + 50) / 100 }
@@ -193,8 +212,11 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) error {
 	if m.Status != "active" {
 		return httpErr(http.StatusConflict, "This item isn't available any more")
 	}
-	if m.Price < minOrderPrice {
-		return httpErr(http.StatusUnprocessableEntity, "Only items of ₦"+itoa(minOrderPrice)+" or more can be paid for through Cribby")
+	if !s.paysIn(m.Currency) {
+		return httpErr(http.StatusUnprocessableEntity, "Paying through Cribby isn't available in "+country.Get(m.Country).Name+" yet. Contact the seller directly")
+	}
+	if min := minPayment(m.Currency, minOrderPrice); m.Price < min {
+		return httpErr(http.StatusUnprocessableEntity, "Only items of "+country.MoneyIn(m.Currency, min)+" or more can be paid for through Cribby")
 	}
 	var recipient *int
 	if email := strings.ToLower(strings.TrimSpace(in.RecipientEmail)); email != "" && email != strings.ToLower(user.Email) {
@@ -229,14 +251,14 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) error {
 		return httpErr(http.StatusConflict, "Someone else is already buying this")
 	}
 	fee := feeFor(m.Price, s.cfg.PlatformFeePercent)
-	o := model.Order{ItemID: m.ID, BuyerID: user.ID, SellerID: m.UserID, Title: m.Title, Amount: m.Price, Fee: fee,
+	o := model.Order{Currency: m.Currency, ItemID: m.ID, BuyerID: user.ID, SellerID: m.UserID, Title: m.Title, Amount: m.Price, Fee: fee,
 		SellerAmount: m.Price - fee, Reference: "cribby_" + strings.ReplaceAll(security.NewUUID(), "-", ""),
 		BuyerPhone: phone, SellerPhone: m.ContactPhone, RecipientID: recipient}
 	id, err := store.CreateOrder(ctx, ex, o)
 	if err != nil {
 		return err
 	}
-	url, err := s.pay.Initialize(ctx, payments.InitArgs{Email: user.Email, AmountKobo: o.Amount * 100, Reference: o.Reference,
+	url, err := s.pay.Initialize(ctx, payments.InitArgs{Email: user.Email, AmountKobo: o.Amount * 100, Reference: o.Reference, Currency: o.Currency,
 		CallbackURL: s.cfg.PaymentReturnURL + "?order=" + itoa(id)})
 	if err != nil {
 		_, _ = store.CancelOrder(ctx, ex, id)
@@ -319,7 +341,7 @@ func (s *Server) applyPayment(ctx context.Context, o *model.Order) {
 	}
 	s.setItemStatus(ctx, o.ItemID, []string{"active"}, "reserved")
 	s.tell(ctx, o.SellerID, "Someone bought your item", "A buyer has paid. Cribby is holding the money. Hand over the item, then tap “I handed it over” in the app.", o.Title,
-		"You get ₦"+itoa(o.SellerAmount)+" (after Cribby's "+itoa(s.cfg.PlatformFeePercent)+"% fee) once the buyer confirms they have it.")
+		"You get "+country.MoneyIn(o.Currency, o.SellerAmount)+" (after Cribby's "+itoa(s.cfg.PlatformFeePercent)+"% fee) once the buyer confirms they have it.")
 	if o.RecipientID != nil {
 		s.tell(ctx, *o.RecipientID, "Someone bought you something", "It's paid for and Cribby is holding the money. The seller will contact you to hand it over.", o.Title,
 			"Check it when you collect it, then open My orders and tap “I got it”. The seller is only paid after that. If something is wrong, tap “There's a problem”.")
@@ -358,7 +380,7 @@ func (s *Server) release(ctx context.Context, o *model.Order, from []string, act
 	}
 	s.event(ctx, o.ID, actor, event, note)
 	s.setItemStatus(ctx, o.ItemID, []string{"reserved", "active"}, "sold")
-	s.tell(ctx, o.SellerID, "Your money is on its way", "The sale is complete. We'll send ₦"+itoa(o.SellerAmount)+" to your bank account.", o.Title, "Payouts are sent by the Cribby team, usually within a day.")
+	s.tell(ctx, o.SellerID, "Your money is on its way", "The sale is complete. We'll send "+country.MoneyIn(o.Currency, o.SellerAmount)+" to your bank account.", o.Title, "Payouts are sent by the Cribby team, usually within a day.")
 	return true, nil
 }
 

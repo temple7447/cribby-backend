@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"campus-backend/internal/country"
 	"campus-backend/internal/store"
 )
 
@@ -39,17 +40,28 @@ func rankBoost(rank string) int {
 	return 100
 }
 
-func (s *Server) agentProgramInfo(ctx context.Context) (map[string]any, error) {
-	set, err := store.GetAgentSettings(ctx, s.DB.Executor)
+// agentProgramInfo is the programme in one country: its rewards (in its currency) and whether it is open there.
+func (s *Server) agentProgramInfo(ctx context.Context, code string) (map[string]any, error) {
+	set, err := store.GetAgentSettings(ctx, s.DB.Executor, code)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"rewards": set, "ranks": agentRanks, "rules": agentRules, "payout": "Paid by bank transfer once a month"}, nil
+	c := country.Get(set.Country)
+	return map[string]any{"rewards": set, "ranks": agentRanks, "rules": agentRules, "payout": "Paid by bank transfer once a month",
+		"country": c, "open": set.Open}, nil
+}
+
+// userCountry is a person's country (Nigeria if they can't be found).
+func (s *Server) userCountry(ctx context.Context, userID int) string {
+	if u, err := store.UserByID(ctx, s.DB.Executor, userID); err == nil && u != nil {
+		return country.Normalize(u.Country)
+	}
+	return country.Default
 }
 
 // agentProgram: GET /agents/program — public: what agents earn, the ranks and the rules.
 func (s *Server) agentProgram(w http.ResponseWriter, r *http.Request) error {
-	info, err := s.agentProgramInfo(r.Context())
+	info, err := s.agentProgramInfo(r.Context(), r.URL.Query().Get("country"))
 	if err != nil {
 		return err
 	}
@@ -88,6 +100,11 @@ func (s *Server) applyAgent(w http.ResponseWriter, r *http.Request) error {
 		return httpErr(422, "Tell us a little about yourself and why you'd be a good agent (20 to 1000 characters)")
 	}
 	ctx, ex := r.Context(), s.DB.Executor
+	if set, err := store.GetAgentSettings(ctx, ex, user.Country); err != nil {
+		return err
+	} else if !set.Open {
+		return httpErr(http.StatusUnprocessableEntity, "Cribby Agents isn't open in "+country.Get(user.Country).Name+" yet. We'll let you know when it is")
+	}
 	cur, err := store.AgentByUser(ctx, ex, user.ID)
 	if err != nil {
 		return err
@@ -113,7 +130,7 @@ func (s *Server) myAgent(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx, ex := r.Context(), s.DB.Executor
-	info, err := s.agentProgramInfo(ctx)
+	info, err := s.agentProgramInfo(ctx, user.Country)
 	if err != nil {
 		return err
 	}
@@ -289,7 +306,7 @@ func (s *Server) adminPayAgent(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if total > 0 {
-		s.notify("", id, "You've been paid 💸", fmt.Sprintf("Cribby sent you ₦%d. Reference: %s", total, ref), "/(tabs)/profile")
+		s.notify("", id, "You've been paid 💸", fmt.Sprintf("Cribby sent you %s. Reference: %s", country.Money(s.userCountry(r.Context(), id), total), ref), "/(tabs)/profile")
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"paid": total})
 	return nil
@@ -300,7 +317,7 @@ func (s *Server) adminAgentSettings(w http.ResponseWriter, r *http.Request) erro
 	if _, err := s.currentAdmin(r); err != nil {
 		return err
 	}
-	set, err := store.GetAgentSettings(r.Context(), s.DB.Executor)
+	set, err := store.GetAgentSettings(r.Context(), s.DB.Executor, r.URL.Query().Get("country"))
 	if err != nil {
 		return err
 	}
@@ -317,15 +334,26 @@ func (s *Server) adminSaveAgentSettings(w http.ResponseWriter, r *http.Request) 
 	if err := bindJSON(r, &b); err != nil {
 		return err
 	}
+	code := r.URL.Query().Get("country")
+	if code == "" {
+		code = b.Country
+	}
+	if code != "" && !country.Valid(code) {
+		return httpErr(422, "Choose a country from the list")
+	}
 	for _, v := range []int{b.BookingReward, b.HomeBonus, b.LandlordBonus, b.ReferralBonus} {
-		if v < 0 || v > 1_000_000 {
-			return httpErr(422, "Amounts must be between ₦0 and ₦1,000,000")
+		if v < 0 || v > 100_000_000 {
+			return httpErr(422, "Amounts must be between 0 and 100,000,000")
 		}
 	}
-	if err := store.SaveAgentSettings(r.Context(), s.DB.Executor, b); err != nil {
+	if err := store.SaveAgentSettings(r.Context(), s.DB.Executor, code, b); err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, b)
+	saved, err := store.GetAgentSettings(r.Context(), s.DB.Executor, code)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, saved)
 	return nil
 }
 
@@ -340,16 +368,16 @@ func (s *Server) rewardAgentBooking(ctx context.Context, bookingID, ownerID int,
 	if err != nil || a == nil || a.Status != "active" {
 		return
 	}
-	set, err := store.GetAgentSettings(ctx, ex)
-	if err != nil {
+	set, err := store.GetAgentSettings(ctx, ex, a.Country)
+	if err != nil || !set.Open {
 		return
 	}
 	amount := set.BookingReward * rankBoost(a.Rank) / 100
-	added, err := store.AddEarning(ctx, ex, ownerID, "booking", bookingID, amount, "Booking approved: "+clip(title, 150))
+	added, err := store.AddEarning(ctx, ex, ownerID, "booking", bookingID, amount, set.Currency, "Booking approved: "+clip(title, 150))
 	if err != nil || !added {
 		return
 	}
-	s.notify("", ownerID, fmt.Sprintf("You earned ₦%d 🎉", amount), "A student's booking for "+title+" was approved.", "/(tabs)/profile")
+	s.notify("", ownerID, fmt.Sprintf("You earned %s 🎉", country.Money(set.Country, amount)), "A student's booking for "+title+" was approved.", "/(tabs)/profile")
 	if err := store.AgentStats(ctx, ex, a); err == nil {
 		if rank := store.RankFor(a.Bookings); rank != a.Rank && rankBoost(rank) > rankBoost(a.Rank) {
 			_ = store.SetAgentRank(ctx, ex, ownerID, rank)
@@ -357,8 +385,12 @@ func (s *Server) rewardAgentBooking(ctx context.Context, bookingID, ownerID int,
 		}
 		if a.Bookings == 1 {
 			if ref, err := store.ReferrerAgent(ctx, ex, ownerID); err == nil && ref > 0 {
-				if ok, _ := store.AddEarning(ctx, ex, ref, "referral", ownerID, set.ReferralBonus, "Agent you brought in got their first booking"); ok {
-					s.notify("", ref, fmt.Sprintf("You earned ₦%d", set.ReferralBonus), "An agent you brought to Cribby got their first booking.", "/(tabs)/profile")
+				rset, err := store.GetAgentSettings(ctx, ex, s.userCountry(ctx, ref)) // paid in the referrer's own currency
+				if err != nil || !rset.Open {
+					return
+				}
+				if ok, _ := store.AddEarning(ctx, ex, ref, "referral", ownerID, rset.ReferralBonus, rset.Currency, "Agent you brought in got their first booking"); ok {
+					s.notify("", ref, fmt.Sprintf("You earned %s", country.Money(rset.Country, rset.ReferralBonus)), "An agent you brought to Cribby got their first booking.", "/(tabs)/profile")
 				}
 			}
 		}
@@ -372,12 +404,12 @@ func (s *Server) rewardAgentLandlord(ctx context.Context, landlordID int) {
 	if err != nil || ref == 0 {
 		return
 	}
-	set, err := store.GetAgentSettings(ctx, ex)
-	if err != nil {
+	set, err := store.GetAgentSettings(ctx, ex, s.userCountry(ctx, ref))
+	if err != nil || !set.Open {
 		return
 	}
-	if ok, _ := store.AddEarning(ctx, ex, ref, "landlord", landlordID, set.LandlordBonus, "A landlord you brought in got verified"); ok {
-		s.notify("", ref, fmt.Sprintf("You earned ₦%d", set.LandlordBonus), "A landlord you brought to Cribby got verified.", "/(tabs)/profile")
+	if ok, _ := store.AddEarning(ctx, ex, ref, "landlord", landlordID, set.LandlordBonus, set.Currency, "A landlord you brought in got verified"); ok {
+		s.notify("", ref, fmt.Sprintf("You earned %s", country.Money(set.Country, set.LandlordBonus)), "A landlord you brought to Cribby got verified.", "/(tabs)/profile")
 	}
 }
 
@@ -388,13 +420,13 @@ func (s *Server) SweepAgentHomeBonuses(ctx context.Context, now time.Time) {
 	if err != nil || len(due) == 0 {
 		return
 	}
-	set, err := store.GetAgentSettings(ctx, ex)
-	if err != nil {
-		return
-	}
 	for _, d := range due {
-		if ok, _ := store.AddEarning(ctx, ex, d[1], "home", d[0], set.HomeBonus, fmt.Sprintf("Home #%d live for 30 days", d[0])); ok {
-			s.notify("", d[1], fmt.Sprintf("You earned ₦%d", set.HomeBonus), "One of your homes has been live and real for 30 days.", "/(tabs)/profile")
+		set, err := store.GetAgentSettings(ctx, ex, s.userCountry(ctx, d[1]))
+		if err != nil || !set.Open {
+			continue
+		}
+		if ok, _ := store.AddEarning(ctx, ex, d[1], "home", d[0], set.HomeBonus, set.Currency, fmt.Sprintf("Home #%d live for 30 days", d[0])); ok {
+			s.notify("", d[1], fmt.Sprintf("You earned %s", country.Money(set.Country, set.HomeBonus)), "One of your homes has been live and real for 30 days.", "/(tabs)/profile")
 		}
 	}
 }

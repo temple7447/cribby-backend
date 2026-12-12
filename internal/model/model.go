@@ -25,6 +25,7 @@ type User struct {
 	IsSuspended                bool     `json:"is_suspended"`
 	CreatedAt                  db.Time  `json:"created_at"`
 	SchoolID                   *int     `json:"school_id"` // the school chosen from /schools, if any
+	Country                    string   `json:"country"`   // ISO code, e.g. NG; follows the chosen school
 	// DisplayName is the public, username-style handle ("" if none). Name is the person's full
 	// name and is never shown publicly.
 	DisplayName string `json:"display_name"`
@@ -67,6 +68,8 @@ type Listing struct {
 	Photos               db.JSONList[Photo]  `json:"photos"`
 	LandlordName         string              `json:"landlord_name"`
 	LandlordVerified     bool                `json:"landlord_verified"`
+	Country              string              `json:"country"`              // ISO code of the country the home is in
+	Currency             string              `json:"currency"`             // ISO 4217 code of its prices, from Country
 	AgentRank            string              `json:"agent_rank,omitempty"` // set when a Cribby Agent posted it: agent, senior or lead
 	LandlordTrusted      bool                `json:"landlord_trusted"`     // ID checked, a Verified home, and good reviews (see store/trust.go)
 	LandlordResponseRate int                 `json:"landlord_response_rate"`
@@ -278,6 +281,7 @@ type School struct {
 	Source     string   `json:"source"`     // wikidata | nominatim | town-centroid | state-centroid | google
 	// GooglePlaceID links the school to its Google Business listing (see /maps/places/{id}).
 	GooglePlaceID *string `json:"google_place_id"`
+	Country       string  `json:"country"` // ISO code, e.g. NG
 }
 
 // ClientError is a crash or error reported by the app or website, grouped by fingerprint.
@@ -458,7 +462,9 @@ type MarketItem struct {
 	Description  string             `json:"description"`
 	Category     string             `json:"category"`
 	Condition    string             `json:"condition"` // new | good | fair
-	Price        int                `json:"price"`     // naira; 0 = free
+	Price        int                `json:"price"`     // in the item's currency; 0 = free
+	Country      string             `json:"country"`   // ISO code
+	Currency     string             `json:"currency"`  // ISO 4217, from Country
 	Latitude     *float64           `json:"latitude"`
 	Longitude    *float64           `json:"longitude"`
 	DistanceKM   *float64           `json:"distance_km"` // only set on proximity searches
@@ -481,6 +487,7 @@ type Order struct {
 	ItemID          int      `json:"item_id"`
 	BuyerID         int      `json:"-"`
 	SellerID        int      `json:"-"`
+	Currency        string   `json:"currency"` // ISO 4217, e.g. NGN
 	Title           string   `json:"title"`
 	Amount          int      `json:"amount"` // naira the buyer pays
 	Fee             int      `json:"fee"`    // Cribby's cut, taken from the seller's side
@@ -558,6 +565,7 @@ type Deposit struct {
 	ListingID       int      `json:"listing_id"`
 	TenantID        int      `json:"-"`
 	LandlordID      int      `json:"-"`
+	Currency        string   `json:"currency"` // ISO 4217, e.g. NGN
 	Title           string   `json:"title"`
 	Amount          int      `json:"amount"`
 	Fee             int      `json:"fee"`

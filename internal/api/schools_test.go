@@ -7,9 +7,15 @@ import (
 
 func TestSchoolsDirectoryIsLoadedAndCleaned(t *testing.T) {
 	e := newEnv(t)
-	all := list(e.expect(200, "GET", "/schools?limit=500", "", nil))
+	all := list(e.expect(200, "GET", "/schools?limit=500&country=NG", "", nil))
 	if len(all) != 452 {
-		t.Fatalf("got %d schools, want 452", len(all))
+		t.Fatalf("got %d Nigerian schools, want 452", len(all))
+	}
+	for code, want := range map[string]int{"GH": 22, "KE": 33, "ZA": 25} {
+		got := list(e.expect(200, "GET", "/schools?limit=500&country="+code, "", nil))
+		if len(got) != want || got[0].(obj)["country"] != code {
+			t.Fatalf("%s: got %d schools, want %d", code, len(got), want)
+		}
 	}
 	for _, x := range all {
 		n := x.(obj)["name"]
@@ -21,7 +27,7 @@ func TestSchoolsDirectoryIsLoadedAndCleaned(t *testing.T) {
 		}
 	}
 	// loading twice is idempotent
-	if got := e.count(`SELECT COUNT(*) FROM schools`); got != 452 {
+	if got := e.count(`SELECT COUNT(*) FROM schools`); got != 532 {
 		t.Fatalf("db has %d", got)
 	}
 }

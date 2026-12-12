@@ -284,7 +284,7 @@ func TestSearchFindsBusinessesByNameNearAPointNearestFirst(t *testing.T) {
 	}
 	// the search is biased to the chosen point and radius
 	body := e.google.bodies["searchText"]
-	if body["textQuery"] != "GTBank" || body["regionCode"] != "NG" {
+	if body["textQuery"] != "GTBank" || body["regionCode"] != nil { // the point decides the country, not a fixed region
 		t.Fatalf("request %v", body)
 	}
 	circle := body["locationBias"].(obj)["circle"].(obj)

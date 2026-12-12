@@ -10,22 +10,22 @@ import (
 
 const orderCols = `id, item_id, buyer_id, seller_id, title, amount, fee, seller_amount, status, reference, payment_url,
 	buyer_phone, seller_phone, dispute_reason, resolution_note, payout_status, payout_reference,
-	created_at, updated_at, paid_at, handed_over_at, auto_release_at, completed_at, recipient_id`
+	created_at, updated_at, paid_at, handed_over_at, auto_release_at, completed_at, recipient_id, currency`
 
 func scanOrder(s rowScanner) (model.Order, error) {
 	var o model.Order
 	err := s.Scan(&o.ID, &o.ItemID, &o.BuyerID, &o.SellerID, &o.Title, &o.Amount, &o.Fee, &o.SellerAmount, &o.Status,
 		&o.Reference, &o.PaymentURL, &o.BuyerPhone, &o.SellerPhone, &o.DisputeReason, &o.ResolutionNote, &o.PayoutStatus,
-		&o.PayoutReference, &o.CreatedAt, &o.UpdatedAt, &o.PaidAt, &o.HandedOverAt, &o.AutoReleaseAt, &o.CompletedAt, &o.RecipientID)
+		&o.PayoutReference, &o.CreatedAt, &o.UpdatedAt, &o.PaidAt, &o.HandedOverAt, &o.AutoReleaseAt, &o.CompletedAt, &o.RecipientID, &o.Currency)
 	return o, err
 }
 
 func CreateOrder(ctx context.Context, ex db.Executor, o model.Order) (int, error) {
 	now := db.Now()
 	return ex.InsertID(ctx, `INSERT INTO orders (item_id, buyer_id, seller_id, title, amount, fee, seller_amount, status, reference,
-		payment_url, buyer_phone, seller_phone, recipient_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,'awaiting_payment',?,?,?,?,?,?,?)`,
+		payment_url, buyer_phone, seller_phone, recipient_id, created_at, updated_at, currency) VALUES (?,?,?,?,?,?,?,'awaiting_payment',?,?,?,?,?,?,?,?)`,
 		o.ItemID, o.BuyerID, o.SellerID, o.Title, o.Amount, o.Fee, o.SellerAmount, o.Reference, o.PaymentURL,
-		o.BuyerPhone, o.SellerPhone, o.RecipientID, now, now)
+		o.BuyerPhone, o.SellerPhone, o.RecipientID, now, now, currencyOr(o.Currency))
 }
 
 func OrderByID(ctx context.Context, ex db.Executor, id int) (*model.Order, error) {
@@ -187,4 +187,12 @@ func SavePayoutAccount(ctx context.Context, ex db.Executor, a model.PayoutAccoun
 	_, err = ex.Exec(ctx, `INSERT INTO payout_accounts (user_id, bank_name, account_number, account_name, updated_at) VALUES (?,?,?,?,?)`,
 		a.UserID, a.BankName, a.AccountNumber, a.AccountName, now)
 	return err
+}
+
+// currencyOr is the currency to store: the given one, or naira for anything created before currencies.
+func currencyOr(c string) string {
+	if c == "" {
+		return "NGN"
+	}
+	return c
 }

@@ -263,6 +263,7 @@ func (s *Server) routes() {
 
 	// schools
 	m.Handle("GET "+p+"/schools", s.h(s.listSchools))
+	m.Handle("GET "+p+"/countries", s.h(s.listCountries))
 	m.Handle("GET "+p+"/schools/{school_id}", s.h(s.getSchool))
 
 	// google maps (open to guests, rate-limited per user or per IP: Google bills per call)

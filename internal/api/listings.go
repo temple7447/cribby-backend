@@ -33,6 +33,7 @@ func (s *Server) listListings(w http.ResponseWriter, r *http.Request) error {
 		VerifiedLandlordOnly: q.str("landlord_verified") == "1",
 		Water:                q.str("water"),
 		Power:                q.str("power"),
+		Country:              q.str("country"),
 	}
 	schoolID := q.optInt("school_id")
 	if err := q.err(); err != nil {
@@ -50,6 +51,11 @@ func (s *Server) listListings(w http.ResponseWriter, r *http.Request) error {
 	}
 	// ?school_id=N measures every listing against that school: results come back
 	// nearest-first with distance_km set (an explicit near_lat/near_lng wins).
+	if f.Country == "" && schoolID != nil { // homes near a school are in that school's country
+		if sc, err := store.SchoolByID(r.Context(), s.DB.Executor, *schoolID); err == nil && sc != nil {
+			f.Country = sc.Country
+		}
+	}
 	if f.NearLat == nil || f.NearLng == nil {
 		lat, lng, err := s.schoolOrigin(r.Context(), schoolID)
 		if err != nil {

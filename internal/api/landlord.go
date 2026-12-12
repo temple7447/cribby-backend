@@ -14,7 +14,7 @@ import (
 // it and approves or rejects. Approved landlords get a "verified" badge on every listing they post.
 // The ID photo is stored as a private image and is only ever shown to signed-in admins.
 
-var landlordIDTypes = map[string]bool{"nin": true, "drivers_license": true, "voters_card": true, "passport": true, "other": true}
+var landlordIDTypes = map[string]bool{"nin": true, "national_id": true, "drivers_license": true, "voters_card": true, "passport": true, "other": true}
 
 var phoneRe = regexp.MustCompile(`^\+?[0-9]{8,15}$`)
 
