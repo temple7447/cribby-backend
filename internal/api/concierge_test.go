@@ -29,10 +29,14 @@ func conciergeFixture(t *testing.T) (e *env, token string, near, far int) {
 	return
 }
 
-func TestConciergeRequiresLogin(t *testing.T) {
-	e := newEnv(t)
-	if code, _ := chat(e, "", "hi"); code != 401 {
-		t.Fatalf("got %d", code)
+func TestConciergeWorksForGuests(t *testing.T) {
+	e, _, _, _ := conciergeFixture(t)
+	e.ai.reply = "Which school are you going to?"
+	if code, out := chat(e, "", "hi"); code != 200 {
+		t.Fatalf("got %d %v", code, out)
+	}
+	if code, _ := chat(e, "not-a-real-token", "hi"); code != 401 {
+		t.Fatalf("a bad token should still be rejected, got %d", code)
 	}
 }
 

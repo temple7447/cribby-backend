@@ -88,6 +88,7 @@ func main() {
 	go srv.RunOrderSweeper(ctx)
 	go srv.RunSearchAlerts(ctx)
 	go srv.RunWeeklySummary(ctx)
+	go srv.RunWeeklyPosts(ctx)
 	go srv.RunAgentRewards(ctx)
 	go func() {
 		log.Info("listening", "addr", httpSrv.Addr)

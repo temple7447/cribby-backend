@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-
 func TestCribbyAgentsFromApplicationToPayout(t *testing.T) {
 	e := newEnv(t)
 	owner, _ := e.staffAs("owner@gmail.com", "owner")

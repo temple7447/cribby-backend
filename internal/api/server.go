@@ -245,6 +245,8 @@ func (s *Server) routes() {
 
 	// AI concierge (OpenRouter)
 	m.Handle("POST "+p+"/concierge/chat", s.h(s.conciergeChat))
+	m.Handle("POST "+p+"/support/chat", s.h(s.supportChat))
+	m.Handle("POST "+p+"/admin/ai/weekly-posts", s.h(s.adminWeeklyPosts))
 
 	// admin AI (advisory only)
 	m.Handle("POST "+p+"/admin/ai/review-report", s.h(s.adminReviewReport))
