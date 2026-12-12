@@ -571,6 +571,10 @@ var goMigrations = []struct {
 		`CREATE INDEX ix_schools_country ON schools (country)`,
 		`CREATE INDEX ix_listings_country ON listings (country)`,
 	}},
+	{"040_live_countries", []string{
+		`CREATE TABLE live_countries (code VARCHAR(2) PRIMARY KEY)`,
+		`INSERT INTO live_countries (code) VALUES ('NG')`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

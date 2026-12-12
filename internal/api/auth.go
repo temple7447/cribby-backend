@@ -79,8 +79,12 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request) error {
 		p.School = picked.Name
 		p.Country = picked.Country
 	}
-	if p.Country != "" && !country.Valid(p.Country) {
-		return httpErr(http.StatusUnprocessableEntity, "Choose a country from the list")
+	if p.Country != "" {
+		if ok, err := s.isLive(r.Context(), p.Country); err != nil {
+			return err
+		} else if !ok {
+			return httpErr(http.StatusUnprocessableEntity, "Cribby isn't open in that country yet")
+		}
 	}
 	hash, err := security.HashPassword(p.Password)
 	if err != nil {

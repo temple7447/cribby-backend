@@ -4,9 +4,19 @@ import "testing"
 
 func TestCountriesFollowSchoolsHomesAndPrices(t *testing.T) {
 	e := newEnv(t)
-	all := list(e.expect(200, "GET", "/countries", "", nil))
-	if len(all) != 54 {
+	// Only Nigeria is open at first; the owner opens more from the dashboard.
+	if live := list(e.expect(200, "GET", "/countries", "", nil)); len(live) != 1 || live[0].(obj)["code"] != "NG" {
+		t.Fatalf("live countries %v", live)
+	}
+	owner, om := e.signup("boss@gmail.com")
+	e.makeAdmin(int(om["id"].(float64)))
+	if all := list(e.expect(200, "GET", "/admin/countries", owner, nil)); len(all) != 54 {
 		t.Fatalf("want 54 countries, got %d", len(all))
+	}
+	e.expect(422, "PUT", "/admin/countries", owner, obj{"live": []string{}})
+	e.expect(200, "PUT", "/admin/countries", owner, obj{"live": []string{"NG", "gh"}})
+	if live := list(e.expect(200, "GET", "/countries", "", nil)); len(live) != 2 {
+		t.Fatalf("live countries %v", live)
 	}
 
 	// Choosing a Ghanaian school makes you Ghanaian; your homes are priced in cedis.
@@ -29,6 +39,8 @@ func TestCountriesFollowSchoolsHomesAndPrices(t *testing.T) {
 
 	// A country can be picked without a school, but only a real one.
 	e.expect(422, "PATCH", "/users/me", token, obj{"country": "US"})
+	e.expect(422, "PATCH", "/users/me", token, obj{"country": "KE"}) // real, but not open yet
+	e.expect(200, "PUT", "/admin/countries", owner, obj{"live": []string{"NG", "GH", "KE"}})
 	if u := e.expect(200, "PATCH", "/users/me", token, obj{"country": "ke"}).(obj); u["country"] != "KE" {
 		t.Fatalf("user %v", u)
 	}
@@ -53,6 +65,7 @@ func TestAgentsOpenCountryByCountry(t *testing.T) {
 	e.makeAdmin(int(me["id"].(float64)))
 	tok, u := e.signup("kofi@gmail.com")
 	e.verifyUser(int(u["id"].(float64)))
+	e.expect(200, "PUT", "/admin/countries", owner, obj{"live": []string{"NG", "GH"}})
 	e.expect(200, "PATCH", "/users/me", tok, obj{"country": "GH"})
 	apply := obj{"school": "University of Ghana", "phone": "0241234567", "area": "Legon, Madina", "why": "I know every hostel around Legon and help freshers every year."}
 

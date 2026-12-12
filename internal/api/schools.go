@@ -28,6 +28,12 @@ func (s *Server) listSchools(w http.ResponseWriter, r *http.Request) error {
 	if f.Limit < 1 || f.Limit > 500 {
 		f.Limit = 100
 	}
+	// Schools in countries Cribby has not opened yet stay hidden.
+	live, err := store.LiveCountries(r.Context(), s.DB.Executor)
+	if err != nil {
+		return err
+	}
+	f.Countries = live
 	if f.Offset < 0 {
 		f.Offset = 0
 	}
@@ -74,8 +80,87 @@ func (s *Server) schoolOrigin(ctx context.Context, id *int) (lat, lng *float64, 
 
 var _ = model.School{}
 
-// listCountries: GET /countries — every African country Cribby serves, with currency and phone code.
+// listCountries: GET /countries — the countries Cribby is open in (the owner switches them on in the dashboard).
 func (s *Server) listCountries(w http.ResponseWriter, r *http.Request) error {
-	writeJSON(w, http.StatusOK, country.All)
+	live, err := store.LiveCountries(r.Context(), s.DB.Executor)
+	if err != nil {
+		return err
+	}
+	out := make([]country.Country, 0, len(live))
+	for _, c := range live {
+		out = append(out, country.Get(c))
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// isLive reports whether Cribby is open in that country.
+func (s *Server) isLive(ctx context.Context, code string) (bool, error) {
+	if !country.Valid(code) {
+		return false, nil
+	}
+	live, err := store.LiveCountries(ctx, s.DB.Executor)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range live {
+		if c == country.Normalize(code) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+type adminCountry struct {
+	country.Country
+	Live bool `json:"live"`
+}
+
+// adminCountries: GET /admin/countries — every African country, marked live or not.
+func (s *Server) adminCountries(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	live, err := store.LiveCountries(r.Context(), s.DB.Executor)
+	if err != nil {
+		return err
+	}
+	on := map[string]bool{}
+	for _, c := range live {
+		on[c] = true
+	}
+	out := make([]adminCountry, 0, len(country.All))
+	for _, c := range country.All {
+		out = append(out, adminCountry{c, on[c.Code]})
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// adminSaveCountries: PUT /admin/countries {"live": ["NG", ...]} — which countries Cribby is open in.
+func (s *Server) adminSaveCountries(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	var b struct {
+		Live []string `json:"live"`
+	}
+	if err := bindJSON(r, &b); err != nil {
+		return err
+	}
+	valid := 0
+	for _, c := range b.Live {
+		if country.Valid(c) {
+			valid++
+		}
+	}
+	if valid == 0 {
+		return httpErr(http.StatusUnprocessableEntity, "Keep at least one country open")
+	}
+	live, err := store.SetLiveCountries(r.Context(), s.DB.Executor, b.Live)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"live": live})
 	return nil
 }

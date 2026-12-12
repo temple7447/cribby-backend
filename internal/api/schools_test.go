@@ -11,6 +11,11 @@ func TestSchoolsDirectoryIsLoadedAndCleaned(t *testing.T) {
 	if len(all) != 452 {
 		t.Fatalf("got %d Nigerian schools, want 452", len(all))
 	}
+	// Other countries' schools stay hidden until those countries are opened.
+	if got := list(e.expect(200, "GET", "/schools?limit=500&country=GH", "", nil)); len(got) != 0 {
+		t.Fatalf("closed country leaked %d schools", len(got))
+	}
+	e.exec(`INSERT INTO live_countries (code) VALUES ('GH'), ('KE'), ('ZA')`)
 	for code, want := range map[string]int{"GH": 22, "KE": 33, "ZA": 25} {
 		got := list(e.expect(200, "GET", "/schools?limit=500&country="+code, "", nil))
 		if len(got) != want || got[0].(obj)["country"] != code {

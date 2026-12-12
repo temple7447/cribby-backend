@@ -101,6 +101,8 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/admin/agent-earnings", s.h(s.adminAgentEarnings))
 	m.Handle("GET "+p+"/admin/agent-settings", s.h(s.adminAgentSettings))
 	m.Handle("PUT "+p+"/admin/agent-settings", s.h(s.adminSaveAgentSettings))
+	m.Handle("GET "+p+"/admin/countries", s.h(s.adminCountries))
+	m.Handle("PUT "+p+"/admin/countries", s.h(s.adminSaveCountries))
 	m.Handle("POST "+p+"/push-tokens", s.h(s.registerPushToken))
 	m.Handle("POST "+p+"/push-tokens/remove", s.h(s.removePushToken))
 	m.Handle("GET "+p+"/users/me", s.h(s.readMe))

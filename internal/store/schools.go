@@ -26,7 +26,8 @@ func SchoolByID(ctx context.Context, ex db.Executor, id int) (*model.School, err
 
 type SchoolSearch struct {
 	Q, Type, State string
-	Country        string // ISO code; empty = every country
+	Country        string   // ISO code; empty = every country
+	Countries      []string // limit to these codes (the live countries); empty = no limit
 	Limit, Offset  int
 }
 
@@ -45,6 +46,13 @@ func SearchSchools(ctx context.Context, ex db.Executor, f SchoolSearch) ([]model
 	}
 	if f.Country != "" {
 		where, args = append(where, "country = ?"), append(args, country.Normalize(f.Country))
+	}
+	if len(f.Countries) > 0 {
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(f.Countries)), ",")
+		where = append(where, "country IN ("+ph+")")
+		for _, c := range f.Countries {
+			args = append(args, c)
+		}
 	}
 	if f.State != "" {
 		where, args = append(where, ilike("state")), append(args, f.State)

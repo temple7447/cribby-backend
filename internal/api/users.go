@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"campus-backend/internal/country"
 	"campus-backend/internal/db"
 	"campus-backend/internal/model"
 	"campus-backend/internal/security"
@@ -41,8 +40,10 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
 	// Choosing a school also sets the display name, so any free-text `school`
 	// sent alongside is ignored in favour of the chosen school's name.
 	if p.Country != nil && p.SchoolID == nil {
-		if !country.Valid(*p.Country) {
-			return httpErr(http.StatusUnprocessableEntity, "Choose a country from the list")
+		if ok, err := s.isLive(r.Context(), *p.Country); err != nil {
+			return err
+		} else if !ok {
+			return httpErr(http.StatusUnprocessableEntity, "Cribby isn't open in that country yet")
 		}
 		if err := store.SetUserCountry(r.Context(), s.DB.Executor, user.ID, *p.Country); err != nil {
 			return err

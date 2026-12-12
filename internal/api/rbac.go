@@ -104,6 +104,8 @@ var routePerms = map[string]perm{
 	"GET /admin/agent-earnings":                      PermFinanceView,
 	"GET /admin/agent-settings":                      PermMarketingView,
 	"PUT /admin/agent-settings":                      PermFinanceManage,
+	"GET /admin/countries":                           PermMarketingView,
+	"PUT /admin/countries":                           PermStaff,
 	"GET /admin/notes":                               PermOverview,
 	"POST /admin/notes":                              PermOverview,
 	"DELETE /admin/notes/{note_id}":                  PermOverview,
