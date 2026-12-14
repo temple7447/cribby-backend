@@ -22,6 +22,7 @@ func TestCribbyAgentsFromApplicationToPayout(t *testing.T) {
 	e.verifyUser(aid)
 	e.expect(422, "POST", "/agents/apply", agentTok, obj{"school": "UNILAG", "phone": "abc", "area": "x", "why": "short"})
 	e.expect(201, "POST", "/agents/apply", agentTok, apply)
+	e.expect(403, "GET", "/agents/me/dashboard", agentTok, nil) // not approved yet
 	e.expect(409, "POST", "/agents/apply", agentTok, apply)
 
 	if c := e.expect(200, "GET", "/admin/counts", owner, nil).(obj); c["/agents"].(float64) != 1 {
@@ -51,6 +52,23 @@ func TestCribbyAgentsFromApplicationToPayout(t *testing.T) {
 	if ag["owed"].(float64) != 4000 || ag["bookings"].(float64) != 1 || me["link"] == nil {
 		t.Fatalf("agent page: %v", me)
 	}
+
+	// Their dashboard: homes, bookings (student first name only), leaderboard with them on top.
+	dash := e.expect(200, "GET", "/agents/me/dashboard", agentTok, nil).(obj)
+	homes, books, board := dash["homes"].([]any), dash["bookings"].([]any), dash["leaderboard"].([]any)
+	if len(homes) != 1 || homes[0].(obj)["bookings"].(float64) != 1 || len(books) != 1 || dash["month_earned"].(float64) != 4000 {
+		t.Fatalf("dashboard: %v", dash)
+	}
+	if b := books[0].(obj); b["student"] == "" || b["move_in"] != "2027-01-10" {
+		t.Fatalf("booking row: %v", b)
+	}
+	if len(board) != 1 || board[0].(obj)["you"] != true || board[0].(obj)["bookings"].(float64) != 1 {
+		t.Fatalf("leaderboard: %v", board)
+	}
+	if dash["next_rank"] != "senior" || dash["bookings_to_next_rank"].(float64) != 4 || dash["agent"].(obj)["phone"] != "" {
+		t.Fatalf("rank or privacy: %v", dash["agent"])
+	}
+	e.expect(403, "GET", "/agents/me/dashboard", student, nil)
 
 	// Finance pays everything owed with a bank reference.
 	owed := e.expect(200, "GET", "/admin/agent-earnings?status=owed", owner, nil).([]any)

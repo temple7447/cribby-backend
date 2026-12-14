@@ -95,6 +95,7 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/agents/program", s.h(s.agentProgram))
 	m.Handle("POST "+p+"/agents/apply", s.h(s.applyAgent))
 	m.Handle("GET "+p+"/agents/me", s.h(s.myAgent))
+	m.Handle("GET "+p+"/agents/me/dashboard", s.h(s.agentDashboard))
 	m.Handle("GET "+p+"/admin/agents", s.h(s.adminAgents))
 	m.Handle("PUT "+p+"/admin/agents/{user_id}", s.h(s.adminSetAgent))
 	m.Handle("POST "+p+"/admin/agents/{user_id}/paid", s.h(s.adminPayAgent))
