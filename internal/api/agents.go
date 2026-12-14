@@ -244,7 +244,7 @@ func (s *Server) adminSetAgent(w http.ResponseWriter, r *http.Request) error {
 	title, body := "", ""
 	switch b.Status {
 	case "active":
-		title, body = "Welcome, Cribby Agent 🎉", "You're in. Open My agent page to see your link, rewards and rules."
+		title, body = "Welcome, Cribby Agent 🎉", "You're in. Sign in at admin.cribby.space with your Cribby account to see your agent dashboard: your link, homes, money and rules."
 	case "rejected":
 		title, body = "About your Cribby Agent application", note
 	default:
@@ -252,7 +252,7 @@ func (s *Server) adminSetAgent(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.notify("", id, title, body, "/(tabs)/profile")
 	if a.Email != "" {
-		_ = s.mail.SendOrderUpdate(context.WithoutCancel(ctx), a.Email, title, body, "Cribby Agent programme", "See your agent page at https://www.cribby.space/dashboard/agent")
+		_ = s.mail.SendOrderUpdate(context.WithoutCancel(ctx), a.Email, title, body, "Cribby Agent programme", "Open your agent dashboard at https://admin.cribby.space (sign in with your Cribby email and password)")
 	}
 	a, err = store.AgentByUser(ctx, ex, id)
 	if err != nil {
