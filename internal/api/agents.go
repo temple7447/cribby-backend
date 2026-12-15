@@ -268,7 +268,7 @@ func (s *Server) adminSetAgent(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.notify("", id, title, body, "/(tabs)/profile")
 	if a.Email != "" {
-		_ = s.mail.SendOrderUpdate(context.WithoutCancel(ctx), a.Email, title, body, "Cribby Agent programme", "Open your agent dashboard at https://admin.cribby.space (sign in with your Cribby email and password)")
+		_ = s.rawMail().SendOrderUpdate(context.WithoutCancel(ctx), a.Email, title, body, "Cribby Agent programme", "Open your agent dashboard at https://admin.cribby.space (sign in with your Cribby email and password)")
 	}
 	a, err = store.AgentByUser(ctx, ex, id)
 	if err != nil {

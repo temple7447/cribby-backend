@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -130,6 +132,11 @@ func (s *Server) changeStaffRole(w http.ResponseWriter, r *http.Request, owner *
 			return err
 		}
 	}
+	if prev := roleOf(target); role != "" && (prev == nil || prev.Key != role) {
+		s.welcomeStaff(ctx, target, findRole(role), prev != nil)
+	} else if role == "" && prev != nil {
+		s.notify("", id, "Your Cribby staff access has ended", "You can no longer sign in to the Cribby admin dashboard. Thank you for your help.", "")
+	}
 	updated, err := store.UserByID(ctx, s.DB.Executor, id)
 	if err != nil {
 		return err
@@ -157,4 +164,34 @@ func (s *Server) adminStaffAudit(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, http.StatusOK, entries)
 	return nil
+}
+
+// welcomeStaff tells a new (or re-roled) staff member by email and in their notification box.
+func (s *Server) welcomeStaff(ctx context.Context, u *model.User, role *staffRole, changed bool) {
+	if role == nil {
+		return
+	}
+	first := strings.Fields(u.Name)
+	name := "there"
+	if len(first) > 0 {
+		name = first[0]
+	}
+	title := "Welcome to the Cribby team, " + name + " 🎉"
+	if changed {
+		title = "Your Cribby staff role changed"
+	}
+	body := fmt.Sprintf("You are now %s. %s", role.Name, role.Description)
+	s.notify("", u.ID, title, body+" Sign in at admin.cribby.space.", "https://admin.cribby.space")
+	if u.Email == "" {
+		return
+	}
+	intro := fmt.Sprintf("Hi %s, you have been given the %s role on Cribby. %s", name, role.Name, role.Description)
+	steps := "Sign in at https://admin.cribby.space with your usual Cribby email and password. " +
+		"Never share your password, sign out on shared computers, and never ask students or landlords for money. " +
+		"Questions? Reply to this email or talk to the owner."
+	go func() {
+		if err := s.rawMail().SendOrderUpdate(context.WithoutCancel(ctx), u.Email, title, intro, "Role: "+role.Name, steps); err != nil {
+			s.log.Warn("staff welcome email", "err", err)
+		}
+	}()
 }

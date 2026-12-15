@@ -575,6 +575,13 @@ var goMigrations = []struct {
 		`CREATE TABLE live_countries (code VARCHAR(2) PRIMARY KEY)`,
 		`INSERT INTO live_countries (code) VALUES ('NG')`,
 	}},
+	// The notification box: a copy of every notification, so people see them on the web too.
+	{"041_notifications", []string{
+		`CREATE TABLE notifications (
+			id {PK}, user_id INTEGER NOT NULL, title VARCHAR(120) NOT NULL, body VARCHAR(400) NOT NULL DEFAULT '',
+			url VARCHAR(300) NOT NULL DEFAULT '', read_at {TS}, created_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_notifications_user ON notifications (user_id, created_at)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

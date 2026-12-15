@@ -65,10 +65,24 @@ func (s *Server) removePushToken(w http.ResponseWriter, r *http.Request) error {
 
 // notify sends a push to every phone of the person with this email (or user id), in the background.
 func (s *Server) notify(toEmail string, userID int, title, body, url string) {
+	ctx := context.WithoutCancel(context.Background())
+	// Keep a copy in the person's notification box (chat messages have their own inbox).
+	if !strings.Contains(url, "messages") && !strings.Contains(url, "inbox") {
+		id := userID
+		if id == 0 && toEmail != "" {
+			if u, err := store.UserByEmail(ctx, s.DB.Executor, toEmail); err == nil && u != nil {
+				id = u.ID
+			}
+		}
+		if id > 0 {
+			if err := store.AddNotification(ctx, s.DB.Executor, id, clip(title, 120), clip(body, 400), url); err != nil {
+				s.log.Warn("save notification", "err", err)
+			}
+		}
+	}
 	if s.push == nil {
 		return
 	}
-	ctx := context.WithoutCancel(context.Background())
 	go func() {
 		ex := s.DB.Executor
 		var tokens []string
@@ -155,4 +169,39 @@ func (m pushingMailer) SendOrderUpdate(ctx context.Context, to, title, intro, it
 func (m pushingMailer) SendSearchAlert(ctx context.Context, to, searchName string, titles []string, total int) error {
 	m.s.notify(to, 0, "New homes for “"+searchName+"”", fmt.Sprintf("%d new home(s) match your saved search.", total), "/saved-searches")
 	return m.Sender.SendSearchAlert(ctx, to, searchName, titles, total)
+}
+
+// myNotifications: GET /notifications — the signed-in person's notification box.
+func (s *Server) myNotifications(w http.ResponseWriter, r *http.Request) error {
+	user, err := s.currentUser(r)
+	if err != nil {
+		return err
+	}
+	list, unread, err := store.Notifications(r.Context(), s.DB.Executor, user.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": list, "unread": unread})
+	return nil
+}
+
+// readNotifications: POST /notifications/read — mark everything as read.
+func (s *Server) readNotifications(w http.ResponseWriter, r *http.Request) error {
+	user, err := s.currentUser(r)
+	if err != nil {
+		return err
+	}
+	if err := store.MarkNotificationsRead(r.Context(), s.DB.Executor, user.ID); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// rawMail sends email without the automatic phone notification, for callers that send their own.
+func (s *Server) rawMail() email.Sender {
+	if pm, ok := s.mail.(pushingMailer); ok {
+		return pm.Sender
+	}
+	return s.mail
 }
