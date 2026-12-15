@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"campus-backend/internal/email"
+	"campus-backend/internal/model"
 	"campus-backend/internal/push"
 	"campus-backend/internal/store"
 )
@@ -66,29 +67,28 @@ func (s *Server) removePushToken(w http.ResponseWriter, r *http.Request) error {
 // notify sends a push to every phone of the person with this email (or user id), in the background.
 func (s *Server) notify(toEmail string, userID int, title, body, url string) {
 	ctx := context.WithoutCancel(context.Background())
-	// Keep a copy in the person's notification box (chat messages have their own inbox).
-	if !strings.Contains(url, "messages") && !strings.Contains(url, "inbox") {
-		id := userID
-		if id == 0 && toEmail != "" {
-			if u, err := store.UserByEmail(ctx, s.DB.Executor, toEmail); err == nil && u != nil {
-				id = u.ID
-			}
-		}
-		if id > 0 {
-			if err := store.AddNotification(ctx, s.DB.Executor, id, clip(title, 120), clip(body, 400), url); err != nil {
+	var u *model.User
+	if userID > 0 {
+		u, _ = store.UserByID(ctx, s.DB.Executor, userID)
+	} else if toEmail != "" {
+		u, _ = store.UserByEmail(ctx, s.DB.Executor, toEmail)
+	}
+	// Chat messages carry other people's words and have their own inbox: never rewritten or copied.
+	chat := strings.Contains(url, "messages") || strings.Contains(url, "inbox")
+	deliver := func(title, body string, save bool) {
+		if save && u != nil && !chat {
+			if err := store.AddNotification(ctx, s.DB.Executor, u.ID, clip(title, 120), clip(body, 400), url); err != nil {
 				s.log.Warn("save notification", "err", err)
 			}
 		}
-	}
-	if s.push == nil {
-		return
-	}
-	go func() {
+		if s.push == nil {
+			return
+		}
 		ex := s.DB.Executor
 		var tokens []string
 		var err error
-		if userID > 0 {
-			tokens, err = store.PushTokensForUser(ctx, ex, userID)
+		if u != nil {
+			tokens, err = store.PushTokensForUser(ctx, ex, u.ID)
 		} else {
 			tokens, err = store.PushTokensForEmail(ctx, ex, toEmail)
 		}
@@ -106,7 +106,24 @@ func (s *Server) notify(toEmail string, userID int, title, body, url string) {
 		for _, t := range dead {
 			_ = store.DeletePushToken(ctx, ex, t)
 		}
-	}()
+	}
+	if s.cfg.PersonalMessages && !chat && u != nil {
+		// The AI takes a few seconds, so write it in the background; the original is the fallback.
+		go func() {
+			t, b := s.personalize(ctx, u, title, body)
+			deliver(t, b, true)
+		}()
+		return
+	}
+	if u != nil && !chat {
+		if err := store.AddNotification(ctx, s.DB.Executor, u.ID, clip(title, 120), clip(body, 400), url); err != nil {
+			s.log.Warn("save notification", "err", err)
+		}
+	}
+	if s.push == nil {
+		return
+	}
+	go func() { deliver(title, body, false) }()
 }
 
 func clip(s string, n int) string {

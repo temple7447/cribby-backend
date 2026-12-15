@@ -445,6 +445,7 @@ func newEnvWith(t *testing.T, tweak func(*config.Settings)) *env {
 	cfg := config.Load()
 	cfg.SecretKey = "test-secret"
 	cfg.StaffSessions = false
+	cfg.PersonalMessages = false // turned on only by the test that checks it
 	if tweak != nil {
 		tweak(cfg)
 	}
