@@ -44,6 +44,7 @@ func TestCORS(t *testing.T) {
 	}{
 		{"http://localhost:8081", true},
 		{"https://admin.cribby.space", true},
+		{"https://agent.cribby.space", true},
 		{"https://www.cribby.space", true},
 		{"https://cribby.space", true},
 		{"http://localhost:5173", true},
