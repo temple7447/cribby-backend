@@ -181,12 +181,12 @@ func (s *Server) welcomeStaff(ctx context.Context, u *model.User, role *staffRol
 		title = "Your Cribby staff role changed"
 	}
 	body := fmt.Sprintf("You are now %s. %s", role.Name, role.Description)
-	s.notify("", u.ID, title, body+" Sign in at admin.cribby.space.", "https://admin.cribby.space")
+	s.notify("", u.ID, title, body+" Sign in at cribby.space and you will be taken straight to your dashboard.", "https://www.cribby.space/login")
 	if u.Email == "" {
 		return
 	}
 	intro := fmt.Sprintf("Hi %s, you have been given the %s role on Cribby. %s", name, role.Name, role.Description)
-	steps := "Sign in at https://admin.cribby.space with your usual Cribby email and password. " +
+	steps := "Sign in at https://www.cribby.space/login with your usual Cribby email and password and you will be taken straight to your dashboard. " +
 		"Never share your password, sign out on shared computers, and never ask students or landlords for money. " +
 		"Questions? Reply to this email or talk to the owner."
 	go func() {
