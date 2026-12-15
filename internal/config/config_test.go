@@ -19,7 +19,7 @@ func TestDefaultsMatchThePythonSettings(t *testing.T) {
 		c.EmailVerifyExpireMinutes != 30 || c.EmailVerifyCooldownSeconds != 60 || c.Port != "8000" {
 		t.Fatalf("got %+v", c)
 	}
-	if len(c.BackendCORSOrigins) != 9 || c.BackendCORSOrigins[4] != "https://admin.cribby.space" || c.BackendCORSOrigins[6] != "https://www.cribby.space" {
+	if len(c.BackendCORSOrigins) != 10 || c.BackendCORSOrigins[4] != "https://admin.cribby.space" || c.BackendCORSOrigins[7] != "https://www.cribby.space" {
 		t.Fatalf("cors %v", c.BackendCORSOrigins)
 	}
 }

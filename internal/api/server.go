@@ -86,6 +86,9 @@ func (s *Server) routes() {
 	// auth
 	m.Handle("POST "+p+"/auth/signup", s.h(s.signup))
 	m.Handle("POST "+p+"/auth/login", s.h(s.login))
+	m.Handle("GET "+p+"/auth/portals", s.h(s.myPortals))
+	m.Handle("POST "+p+"/auth/handoff", s.h(s.startHandoff))
+	m.Handle("POST "+p+"/auth/handoff/exchange", s.h(s.exchangeHandoff))
 	m.Handle("POST "+p+"/auth/verify/request", s.h(s.requestVerification))
 	m.Handle("POST "+p+"/auth/verify/confirm", s.h(s.confirmVerification))
 	m.Handle("POST "+p+"/auth/password-reset/request", s.h(s.requestPasswordReset))

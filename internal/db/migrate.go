@@ -582,6 +582,13 @@ var goMigrations = []struct {
 			url VARCHAR(300) NOT NULL DEFAULT '', read_at {TS}, created_at {TS} NOT NULL)`,
 		`CREATE INDEX ix_notifications_user ON notifications (user_id, created_at)`,
 	}},
+	// One-time codes that carry a sign-in from cribby.space to admin./agent./marketing.cribby.space
+	// (browsers don't share sign-ins between addresses). Valid for a minute, used once.
+	{"042_login_handoffs", []string{
+		`CREATE TABLE login_handoffs (
+			code_hash VARCHAR(64) NOT NULL PRIMARY KEY, user_id INTEGER NOT NULL, site VARCHAR(12) NOT NULL,
+			expires_at {TS} NOT NULL, used BOOLEAN NOT NULL DEFAULT false)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

@@ -27,7 +27,9 @@ type Settings struct {
 	StaffSessions bool
 	// PersonalMessages lets the AI rewrite each notification for the person reading it (their name, country,
 	// local time of day). Facts are checked, and the original text is used if anything looks off.
-	PersonalMessages           bool
+	PersonalMessages bool
+	// AllowLocalHandoff lets a developer point the sign-in hand-off at localhost (never on in production).
+	AllowLocalHandoff          bool
 	BackendCORSOrigins         []string
 	ResendAPIKey               string
 	EmailFrom                  string
@@ -81,14 +83,16 @@ func Load() *Settings {
 		AccessTokenExpireMinutes: integer("ACCESS_TOKEN_EXPIRE_MINUTES", 60*24*30), // 30 days: log in once, stay in for a month
 		StaffSessions:            boolean("STAFF_SESSIONS", true),
 		PersonalMessages:         boolean("PERSONAL_MESSAGES", true),
+		AllowLocalHandoff:        boolean("ALLOW_LOCAL_HANDOFF", false),
 		BackendCORSOrigins: list("BACKEND_CORS_ORIGINS", []string{
 			"http://localhost:8081",
 			"http://localhost:8099",
 			"http://localhost:19006",
 			"http://localhost:5180",
 			"https://admin.cribby.space",
-			"https://agent.cribby.space", // the Cribby Agents dashboard (same code as admin)
-			"https://www.cribby.space",   // the public website (landlords register and post from here)
+			"https://agent.cribby.space",     // the Cribby Agents dashboard (same code as admin)
+			"https://marketing.cribby.space", // the marketers dashboard (same code as admin)
+			"https://www.cribby.space",       // the public website (landlords register and post from here)
 			"https://cribby.space",
 			"http://localhost:5173", // cribby-web dev server
 		}),
