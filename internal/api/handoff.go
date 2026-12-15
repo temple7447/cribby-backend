@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"campus-backend/internal/model"
@@ -15,6 +17,8 @@ var siteURLs = map[string]string{
 	"admin":     "https://admin.cribby.space",
 	"marketing": "https://marketing.cribby.space",
 	"agent":     "https://agent.cribby.space",
+	// "web" is the public website: anyone signed in on a dashboard can open it signed in too.
+	"web": "https://www.cribby.space",
 }
 
 // sitesOrder is who wins when a person belongs to several: staff first, then marketers, then agents.
@@ -70,6 +74,8 @@ func (s *Server) startHandoff(w http.ResponseWriter, r *http.Request) error {
 	}
 	var b struct {
 		Site string `json:"site"`
+		// Next is the page to open on the site (website only), e.g. /dashboard/new.
+		Next string `json:"next"`
 	}
 	if err := bindJSON(r, &b); err != nil {
 		return err
@@ -78,19 +84,21 @@ func (s *Server) startHandoff(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if len(sites) == 0 {
-		return httpErr(http.StatusForbidden, "This account has no dashboard")
-	}
 	site := b.Site
-	if site == "" {
-		site = sites[0]
-	}
-	allowed := false
-	for _, x := range sites {
-		allowed = allowed || x == site
-	}
-	if !allowed {
-		return httpErr(http.StatusForbidden, "This account can't open that dashboard")
+	if site != "web" {
+		if len(sites) == 0 {
+			return httpErr(http.StatusForbidden, "This account has no dashboard")
+		}
+		if site == "" {
+			site = sites[0]
+		}
+		allowed := false
+		for _, x := range sites {
+			allowed = allowed || x == site
+		}
+		if !allowed {
+			return httpErr(http.StatusForbidden, "This account can't open that dashboard")
+		}
 	}
 	code := security.NewUUID() + security.NewUUID()
 	if err := store.SaveHandoff(r.Context(), s.DB.Executor, security.HashCode(code), user.ID, site, time.Now().Add(time.Minute)); err != nil {
@@ -100,7 +108,11 @@ func (s *Server) startHandoff(w http.ResponseWriter, r *http.Request) error {
 	if o := r.Header.Get("X-Handoff-Base"); o != "" && s.cfg.AllowLocalHandoff {
 		base = o
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"site": site, "url": base + "/auth/handoff?code=" + code})
+	link := base + "/auth/handoff?code=" + code
+	if site == "web" && safeNext(b.Next) {
+		link += "&next=" + url.QueryEscape(b.Next)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"site": site, "url": link})
 	return nil
 }
 
@@ -131,6 +143,9 @@ func (s *Server) exchangeHandoff(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if site == "web" {
+		sites = append(sites, "web")
+	}
 	for _, x := range sites {
 		if x == site {
 			s.recordLogin(ctx, user)
@@ -143,4 +158,9 @@ func (s *Server) exchangeHandoff(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	return httpErr(http.StatusForbidden, "This account can't open that dashboard")
+}
+
+// safeNext allows only a path on the same site, never another address.
+func safeNext(p string) bool {
+	return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") && !strings.Contains(p, "\\") && len(p) <= 200
 }

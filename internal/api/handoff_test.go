@@ -55,4 +55,18 @@ func TestSignInOnTheWebsiteCarriesPeopleToTheirOwnDashboard(t *testing.T) {
 		t.Fatalf("chosen site: %v", h)
 	}
 	e.expect(403, "POST", "/auth/handoff", atok, obj{"site": "admin"}) // not staff: can't ask for the staff site
+
+	// Anyone signed in on a dashboard can open the website signed in, on a page of the same site only.
+	w := e.expect(200, "POST", "/auth/handoff", stu, obj{"site": "web", "next": "/dashboard/new"}).(obj)
+	if u := w["url"].(string); !strings.HasPrefix(u, "https://www.cribby.space/auth/handoff?code=") || !strings.HasSuffix(u, "&next=%2Fdashboard%2Fnew") {
+		t.Fatalf("web handoff: %v", w)
+	}
+	wc := w["url"].(string)
+	wc = wc[strings.Index(wc, "code=")+5 : strings.Index(wc, "&next")]
+	if got := e.expect(200, "POST", "/auth/handoff/exchange", "", obj{"code": wc}).(obj); got["access_token"] == "" {
+		t.Fatalf("web exchange: %v", got)
+	}
+	if u := e.expect(200, "POST", "/auth/handoff", stu, obj{"site": "web", "next": "https://evil.example"}).(obj)["url"].(string); strings.Contains(u, "next=") {
+		t.Fatalf("unsafe next kept: %s", u)
+	}
 }
