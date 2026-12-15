@@ -219,7 +219,23 @@ func (s *Server) adminSetAgent(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if a == nil {
-		return httpErr(404, "No agent application from this person")
+		// Staff can make anyone an agent straight away, without an application.
+		if b.Status != "active" {
+			return httpErr(404, "No agent application from this person")
+		}
+		u, err := store.UserByID(ctx, ex, id)
+		if err != nil {
+			return err
+		}
+		if u == nil {
+			return httpErr(404, "User not found")
+		}
+		if err := store.ApplyAgent(ctx, ex, id, u.School, "", "", "Added by the Cribby team"); err != nil {
+			return err
+		}
+		if a, err = store.AgentByUser(ctx, ex, id); err != nil {
+			return err
+		}
 	}
 	code := ""
 	if b.Status == "active" && a.ReferralCode == "" {

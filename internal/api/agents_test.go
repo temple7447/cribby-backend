@@ -94,3 +94,16 @@ func TestCribbyAgentsFromApplicationToPayout(t *testing.T) {
 		t.Fatalf("suspended agent still badged: %v", l["agent_rank"])
 	}
 }
+
+func TestStaffCanMakeAnyUserAnAgent(t *testing.T) {
+	e := newEnv(t)
+	owner, _ := e.staffAs("owner@gmail.com", "owner")
+	tok, u := e.signup("chidi@gmail.com")
+	uid := id(u)
+	e.expect(404, "PUT", path("/admin/agents/%d", uid), owner, obj{"status": "suspended", "note": "x"})
+	a := e.expect(200, "PUT", path("/admin/agents/%d", uid), owner, obj{"status": "active"}).(obj)
+	if a["status"] != "active" || a["referral_code"] == "" {
+		t.Fatalf("agent: %v", a)
+	}
+	e.expect(200, "GET", "/agents/me/dashboard", tok, nil)
+}
