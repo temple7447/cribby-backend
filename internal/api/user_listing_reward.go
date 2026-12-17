@@ -1,0 +1,115 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"campus-backend/internal/country"
+	"campus-backend/internal/store"
+)
+
+// adminGetUserListingReward: GET /admin/user-listing-reward — the reward paid per confirmed listing.
+func (s *Server) adminGetUserListingReward(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	amount, err := store.GetUserListingReward(r.Context(), s.DB.Executor)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"amount": amount})
+	return nil
+}
+
+// adminSaveUserListingReward: PUT /admin/user-listing-reward {amount} — set the reward per confirmed listing.
+func (s *Server) adminSaveUserListingReward(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	var p struct {
+		Amount int `json:"amount"`
+	}
+	if err := bindJSON(r, &p); err != nil {
+		return err
+	}
+	if p.Amount < 0 || p.Amount > 100_000_000 {
+		return httpErr(http.StatusUnprocessableEntity, "Amount must be between 0 and 100,000,000")
+	}
+	if err := store.SaveUserListingReward(r.Context(), s.DB.Executor, p.Amount); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "amount": p.Amount})
+	return nil
+}
+
+// adminListUserEarnings: GET /admin/user-listing-earnings?status=owed|paid
+func (s *Server) adminListUserEarnings(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	status := r.URL.Query().Get("status")
+	if status != "paid" {
+		status = "owed"
+	}
+	list, err := store.GetUserEarnings(r.Context(), s.DB.Executor, status)
+	if err != nil {
+		return err
+	}
+	if list == nil {
+		list = []store.UserEarning{}
+	}
+	writeJSON(w, http.StatusOK, list)
+	return nil
+}
+
+// adminPayUserEarning: POST /admin/user-listing-earnings/{id}/paid {reference}
+func (s *Server) adminPayUserEarning(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	id, err := pathInt(r, "id")
+	if err != nil {
+		return err
+	}
+	var b struct {
+		Reference string `json:"reference"`
+	}
+	if err := bindJSON(r, &b); err != nil {
+		return err
+	}
+	ref := strings.TrimSpace(b.Reference)
+	if ref == "" || len(ref) > 100 {
+		return httpErr(http.StatusUnprocessableEntity, "Enter the bank transfer reference")
+	}
+	amount, err := store.MarkUserEarningPaid(r.Context(), s.DB.Executor, id, ref)
+	if err != nil {
+		return err
+	}
+	if amount > 0 {
+		// notify the user
+		var userID int
+		if err := s.DB.Executor.QueryRow(r.Context(), `SELECT user_id FROM user_earnings WHERE id = ?`, id).Scan(&userID); err == nil {
+			s.notify("", userID, "You've been paid 💸", "Cribby sent you "+country.Money(country.Default, amount)+". Reference: "+ref, "/(tabs)/profile")
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"paid": amount})
+	return nil
+}
+
+// creditUserListingReward pays the poster when their listing is confirmed by Cribby. Called from adminReviewListing.
+func (s *Server) creditUserListingReward(ctx context.Context, listingID, ownerID int, title string) {
+	ex := s.DB.Executor
+	amount, err := store.GetUserListingReward(ctx, ex)
+	if err != nil || amount <= 0 {
+		return
+	}
+	countryCode := s.userCountry(ctx, ownerID)
+	c := country.Get(countryCode)
+	added, err := store.AddUserEarning(ctx, ex, ownerID, "listing_confirmed", listingID, amount, c.Code, "Home confirmed: "+clip(title, 150))
+	if err != nil || !added {
+		return
+	}
+	s.notify("", ownerID, fmt.Sprintf("You earned %s 🎉", country.Money(c.Code, amount)), "Cribby confirmed your home and paid you.", fmt.Sprintf("/listing/%d", listingID))
+}

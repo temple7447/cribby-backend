@@ -271,6 +271,12 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/admin/marketing/targets", s.h(s.adminMarketingTargets))
 	m.Handle("PUT "+p+"/admin/marketing/targets", s.h(s.adminSaveMarketingTargets))
 
+	// user listing rewards: any user gets paid when Cribby confirms their posted home
+	m.Handle("GET "+p+"/admin/user-listing-reward", s.h(s.adminGetUserListingReward))
+	m.Handle("PUT "+p+"/admin/user-listing-reward", s.h(s.adminSaveUserListingReward))
+	m.Handle("GET "+p+"/admin/user-listing-earnings", s.h(s.adminListUserEarnings))
+	m.Handle("POST "+p+"/admin/user-listing-earnings/{id}/paid", s.h(s.adminPayUserEarning))
+
 	// schools
 	m.Handle("GET "+p+"/schools", s.h(s.listSchools))
 	m.Handle("GET "+p+"/countries", s.h(s.listCountries))

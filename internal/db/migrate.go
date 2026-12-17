@@ -593,6 +593,18 @@ var goMigrations = []struct {
 	{"043_marketing_target", []string{
 		`CREATE TABLE marketing_targets (name VARCHAR(40) NOT NULL PRIMARY KEY, target INTEGER NOT NULL)`,
 	}},
+	// User listing reward: any user (not just agents) gets paid when Cribby confirms their posted home.
+	{"044_user_listing_reward", []string{
+		`CREATE TABLE user_listing_reward_settings (name VARCHAR(40) NOT NULL PRIMARY KEY, amount INTEGER NOT NULL)`,
+		`CREATE TABLE user_earnings (
+			id {PK}, user_id INTEGER NOT NULL REFERENCES users (id), kind VARCHAR(20) NOT NULL,
+			ref_id INTEGER NOT NULL, amount INTEGER NOT NULL, currency VARCHAR(3) NOT NULL DEFAULT 'NGN',
+			note VARCHAR(200) NOT NULL DEFAULT '', status VARCHAR(10) NOT NULL DEFAULT 'owed',
+			reference VARCHAR(100) NOT NULL DEFAULT '', created_at {TS} NOT NULL, paid_at {TS})`,
+		`CREATE UNIQUE INDEX uq_user_earnings_ref ON user_earnings (kind, ref_id)`,
+		`CREATE INDEX ix_user_earnings_user ON user_earnings (user_id, created_at)`,
+		`CREATE INDEX ix_user_earnings_status ON user_earnings (status)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

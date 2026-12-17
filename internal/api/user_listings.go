@@ -347,6 +347,8 @@ func (s *Server) adminReviewListing(w http.ResponseWriter, r *http.Request) erro
 	if l.OwnerID != nil {
 		if status == model.ListingApproved {
 			s.notify("", *l.OwnerID, "Your home is live 🎉", l.Title+" was approved and students can now see it.", fmt.Sprintf("/listing/%d", id))
+			// Pay the poster for getting a real home into the system (separate from the Cribby Agent program).
+			s.creditUserListingReward(ctx, id, *l.OwnerID, l.Title)
 		} else {
 			s.notify("", *l.OwnerID, "Your home needs changes", note, "/my-listings")
 		}
