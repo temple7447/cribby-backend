@@ -589,6 +589,10 @@ var goMigrations = []struct {
 			code_hash VARCHAR(64) NOT NULL PRIMARY KEY, user_id INTEGER NOT NULL, site VARCHAR(12) NOT NULL,
 			expires_at {TS} NOT NULL, used BOOLEAN NOT NULL DEFAULT false)`,
 	}},
+	// Admin-set growth targets for the marketing dashboard: what good launch looks like on one campus.
+	{"043_marketing_target", []string{
+		`CREATE TABLE marketing_targets (name VARCHAR(40) NOT NULL PRIMARY KEY, target INTEGER NOT NULL)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

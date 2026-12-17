@@ -69,3 +69,57 @@ func MarketingSummary(ctx context.Context, ex db.Executor, now time.Time) (Marke
 		&t.MarketItems, &t.Stories, &t.ScamAlerts, &t.Searches30d, &t.LiveCampusPages)
 	return t, err
 }
+
+// DefaultMarketingTargets are the starting targets for the first 30 days on one campus.
+// The admin can override them from the marketing dashboard.
+var DefaultMarketingTargets = map[string]int{
+	"homes":           20,  // real homes near the campus
+	"signups":         200, // students signed up
+	"booking_requests": 30, // booking requests
+	"rentals":          5,  // rentals confirmed
+	"ambassadors":      5,  // ambassadors bringing people in
+}
+
+// MarketingTarget is one admin-set target: name -> number to hit.
+type MarketingTarget struct {
+	Name   string `json:"name"`
+	Target int    `json:"target"`
+}
+
+// GetMarketingTargets returns the admin-set targets, filled in with defaults where nothing is set yet.
+func GetMarketingTargets(ctx context.Context, ex db.Executor) (map[string]int, error) {
+	out := map[string]int{}
+	for k, v := range DefaultMarketingTargets {
+		out[k] = v
+	}
+	rows, err := ex.Query(ctx, `SELECT name, target FROM marketing_targets`)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		var target int
+		if err := rows.Scan(&name, &target); err != nil {
+			return out, err
+		}
+		out[name] = target
+	}
+	return out, rows.Err()
+}
+
+// SaveMarketingTargets upserts the admin-set targets.
+func SaveMarketingTargets(ctx context.Context, ex db.Executor, targets map[string]int) error {
+	for name, target := range targets {
+		if target < 0 {
+			continue
+		}
+		if _, err := ex.Exec(ctx, `DELETE FROM marketing_targets WHERE name = ?`, name); err != nil {
+			return err
+		}
+		if _, err := ex.Exec(ctx, `INSERT INTO marketing_targets (name, target) VALUES (?, ?)`, name, target); err != nil {
+			return err
+		}
+	}
+	return nil
+}

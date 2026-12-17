@@ -20,6 +20,7 @@ import (
 
 type marketingSummary struct {
 	Totals   store.MarketingTotals `json:"totals"`
+	Targets  map[string]int        `json:"targets"`
 	Campuses []campusGrowth        `json:"campuses"`
 	OpenNext []store.SchoolUsers   `json:"open_next"`
 	Codes    []model.ReferralCode  `json:"codes"`  // best first
@@ -32,6 +33,9 @@ func (s *Server) marketingNumbers(r *http.Request) (*marketingSummary, error) {
 	out := &marketingSummary{}
 	var err error
 	if out.Totals, err = store.MarketingSummary(ctx, ex, now); err != nil {
+		return nil, err
+	}
+	if out.Targets, err = store.GetMarketingTargets(ctx, ex); err != nil {
 		return nil, err
 	}
 	if out.Campuses, out.OpenNext, err = s.campusGrowthRows(r); err != nil {
@@ -72,6 +76,48 @@ func (s *Server) adminMarketingSummary(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// adminMarketingTargets: GET /admin/marketing/targets — the admin-set growth targets.
+func (s *Server) adminMarketingTargets(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	targets, err := store.GetMarketingTargets(r.Context(), s.DB.Executor)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"targets": targets})
+	return nil
+}
+
+// adminSaveMarketingTargets: PUT /admin/marketing/targets {targets: {name: value, ...}}.
+func (s *Server) adminSaveMarketingTargets(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	var p struct {
+		Targets map[string]int `json:"targets"`
+	}
+	if err := bindJSON(r, &p); err != nil {
+		return err
+	}
+	if len(p.Targets) == 0 {
+		return httpErr(http.StatusUnprocessableEntity, "Send at least one target")
+	}
+	for name, target := range p.Targets {
+		if target < 0 {
+			return httpErr(http.StatusUnprocessableEntity, "Targets must be zero or more: "+name)
+		}
+		if _, ok := store.DefaultMarketingTargets[name]; !ok {
+			return httpErr(http.StatusUnprocessableEntity, "Unknown target: "+name)
+		}
+	}
+	if err := store.SaveMarketingTargets(r.Context(), s.DB.Executor, p.Targets); err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	return nil
 }
 

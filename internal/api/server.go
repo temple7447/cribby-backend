@@ -268,6 +268,8 @@ func (s *Server) routes() {
 	m.Handle("POST "+p+"/admin/ai/report-reply", s.h(s.adminAIReportReply))
 	m.Handle("POST "+p+"/marketer/ai/posts", s.h(s.marketerAIPosts))
 	m.Handle("GET "+p+"/admin/marketing/summary", s.h(s.adminMarketingSummary))
+	m.Handle("GET "+p+"/admin/marketing/targets", s.h(s.adminMarketingTargets))
+	m.Handle("PUT "+p+"/admin/marketing/targets", s.h(s.adminSaveMarketingTargets))
 
 	// schools
 	m.Handle("GET "+p+"/schools", s.h(s.listSchools))
