@@ -255,6 +255,7 @@ func (s *Server) routes() {
 	m.Handle("POST "+p+"/concierge/chat", s.h(s.conciergeChat))
 	m.Handle("POST "+p+"/support/chat", s.h(s.supportChat))
 	m.Handle("POST "+p+"/admin/ai/weekly-posts", s.h(s.adminWeeklyPosts))
+	m.Handle("POST "+p+"/admin/ai/image-prompt", s.h(s.adminImagePrompt))
 
 	// admin AI (advisory only)
 	m.Handle("POST "+p+"/admin/ai/review-report", s.h(s.adminReviewReport))
