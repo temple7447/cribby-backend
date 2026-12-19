@@ -112,8 +112,8 @@ func Load() *Settings {
 
 		OpenRouterAPIKey:        str("OPENROUTER_API_KEY", ""),
 		ExpoAccessToken:         str("EXPO_ACCESS_TOKEN", ""),
-		OpenRouterModel:         str("OPENROUTER_MODEL", "meta/muse-ember-1.1:free"),
-		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free"),
+		OpenRouterModel:         str("OPENROUTER_MODEL", "nvidia/nemotron-3.5-lightning:free"),
+		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free"),
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),
 
 		PaystackSecretKey:    str("PAYSTACK_SECRET_KEY", ""),
