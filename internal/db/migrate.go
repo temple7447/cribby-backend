@@ -613,6 +613,26 @@ var goMigrations = []struct {
 		`ALTER TABLE listings ADD COLUMN capacity INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE listings ADD COLUMN gender VARCHAR(10) NOT NULL DEFAULT ''`,
 	}},
+	// Payroll (owner only): staff salaries, one pay run per month, one payslip per person per run.
+	// The user columns have no foreign key so pay records survive an account being erased.
+	{"046_payroll", []string{
+		`CREATE TABLE staff_salaries (
+			user_id INTEGER NOT NULL PRIMARY KEY, monthly_amount INTEGER NOT NULL DEFAULT 0,
+			currency VARCHAR(3) NOT NULL DEFAULT 'NGN', bank_name VARCHAR(80) NOT NULL DEFAULT '',
+			account_number VARCHAR(20) NOT NULL DEFAULT '', account_name VARCHAR(120) NOT NULL DEFAULT '',
+			note VARCHAR(200) NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT true, updated_at {TS} NOT NULL)`,
+		`CREATE TABLE pay_runs (id {PK}, period VARCHAR(7) NOT NULL, created_by INTEGER, created_at {TS} NOT NULL)`,
+		`CREATE UNIQUE INDEX uq_pay_runs_period ON pay_runs (period)`,
+		`CREATE TABLE payslips (
+			id {PK}, run_id INTEGER NOT NULL REFERENCES pay_runs (id), user_id INTEGER NOT NULL,
+			base INTEGER NOT NULL, bonus INTEGER NOT NULL DEFAULT 0, deduction INTEGER NOT NULL DEFAULT 0,
+			currency VARCHAR(3) NOT NULL DEFAULT 'NGN', note VARCHAR(200) NOT NULL DEFAULT '',
+			bank_name VARCHAR(80) NOT NULL DEFAULT '', account_number VARCHAR(20) NOT NULL DEFAULT '',
+			account_name VARCHAR(120) NOT NULL DEFAULT '', status VARCHAR(10) NOT NULL DEFAULT 'owed',
+			reference VARCHAR(100) NOT NULL DEFAULT '', paid_at {TS})`,
+		`CREATE UNIQUE INDEX uq_payslips_run_user ON payslips (run_id, user_id)`,
+		`CREATE INDEX ix_payslips_user ON payslips (user_id)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

@@ -31,10 +31,11 @@ const (
 	PermSystem          perm = "system"           // app error reports
 	PermAudit           perm = "audit.view"       // the staff activity log
 	PermStaff           perm = "staff.manage"     // give, change or remove staff roles
+	PermPayroll         perm = "payroll"          // staff salaries and pay runs: owner only
 )
 
 var allPerms = []perm{PermOverview, PermUsersView, PermUsersManage, PermListings, PermModeration, PermVendors,
-	PermMarketingView, PermMarketingManage, PermFinanceView, PermFinanceManage, PermDelete, PermSystem, PermAudit, PermStaff}
+	PermMarketingView, PermMarketingManage, PermFinanceView, PermFinanceManage, PermDelete, PermSystem, PermAudit, PermStaff, PermPayroll}
 
 type staffRole struct {
 	Key         string `json:"key"`
@@ -47,7 +48,7 @@ type staffRole struct {
 var staffRoles = []staffRole{
 	{"owner", "Owner", "Everything, including adding and removing staff.", allPerms},
 	{"admin", "Admin", "Runs the whole business day to day. Everything except managing staff.",
-		without(allPerms, PermStaff)},
+		without(without(allPerms, PermStaff), PermPayroll)},
 	{"moderator", "Moderator", "Reviews homes, checks IDs, handles reports, scam alerts, stories and vendors.",
 		[]perm{PermOverview, PermUsersView, PermUsersManage, PermListings, PermModeration, PermVendors}},
 	{"support", "Support", "Helps users: sees profiles and handles reports. Can't change accounts or money.",
@@ -101,6 +102,14 @@ var routePerms = map[string]perm{
 	"GET /admin/agents":                              PermMarketingView,
 	"PUT /admin/agents/{user_id}":                    PermMarketingManage,
 	"POST /admin/agents/{user_id}/paid":              PermFinanceManage,
+	"GET /admin/payroll/staff":                       PermPayroll,
+	"PUT /admin/payroll/staff/{user_id}":             PermPayroll,
+	"GET /admin/payroll/runs":                        PermPayroll,
+	"POST /admin/payroll/runs":                       PermPayroll,
+	"GET /admin/payroll/runs/{run_id}":               PermPayroll,
+	"PATCH /admin/payroll/payslips/{slip_id}":        PermPayroll,
+	"POST /admin/payroll/payslips/{slip_id}/paid":    PermPayroll,
+	"GET /admin/payroll/partners":                    PermPayroll,
 	"GET /admin/agent-earnings":                      PermFinanceView,
 	"GET /admin/agent-settings":                      PermMarketingView,
 	"PUT /admin/agent-settings":                      PermFinanceManage,
@@ -121,7 +130,7 @@ var routePerms = map[string]perm{
 	"POST /admin/staff/{user_id}/logout-all":         PermStaff,
 	"POST /admin/ai/marketing":                       PermMarketingView,
 	"POST /admin/ai/weekly-posts":                    PermMarketingView,
-	"POST /admin/ai/image-prompt":                     PermMarketingView,
+	"POST /admin/ai/image-prompt":                    PermMarketingView,
 	"GET /admin/marketing/summary":                   PermMarketingView,
 	"GET /admin/campuses":                            PermMarketingView,
 	"PUT /admin/campuses/{slug}":                     PermMarketingManage,
@@ -149,12 +158,12 @@ var routePerms = map[string]perm{
 	"GET /admin/landlord-verifications":             PermUsersManage,
 	"PATCH /admin/landlord-verifications/{user_id}": PermUsersManage,
 
-	"GET /admin/marketing/targets":              PermMarketingManage,
-	"PUT /admin/marketing/targets":              PermMarketingManage,
+	"GET /admin/marketing/targets": PermMarketingManage,
+	"PUT /admin/marketing/targets": PermMarketingManage,
 
-	"GET /admin/user-listing-reward":            PermListings,
-	"PUT /admin/user-listing-reward":            PermListings,
-	"GET /admin/user-listing-earnings":          PermMarketingManage,
+	"GET /admin/user-listing-reward":              PermListings,
+	"PUT /admin/user-listing-reward":              PermListings,
+	"GET /admin/user-listing-earnings":            PermMarketingManage,
 	"POST /admin/user-listing-earnings/{id}/paid": PermMarketingManage,
 
 	"GET /admin/listings":                       PermListings,
