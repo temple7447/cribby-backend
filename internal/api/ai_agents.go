@@ -91,9 +91,9 @@ RULES
 // ---- Marketing agent ----
 
 type socialPost struct {
-	Platform   string `json:"platform"`
-	Title      string `json:"title"`
-	Text       string `json:"text"`
+	Platform    string `json:"platform"`
+	Title       string `json:"title"`
+	Text        string `json:"text"`
 	ImagePrompt string `json:"image_prompt"` // what image to create to go with this post
 }
 
@@ -200,7 +200,10 @@ func (s *Server) adminImagePrompt(w http.ResponseWriter, r *http.Request) error 
 	var out struct {
 		ImagePrompt string `json:"image_prompt"`
 	}
-	if err := s.askJSON(r, imagePromptSystem, brief, &out); err != nil {
+	// The answer is one short sentence: if the model sends it as plain text instead of JSON, use it as it is.
+	if err := s.askJSONOr(r, imagePromptSystem, brief, &out, func(raw string) {
+		out.ImagePrompt = strings.Trim(raw, "\"'` \n")
+	}); err != nil {
 		return err
 	}
 	out.ImagePrompt = clipText(out.ImagePrompt, 300)
@@ -212,6 +215,7 @@ const imagePromptSystem = `You write image-generation prompts for Cribby social 
 - The image must match the post text exactly. Never show real people, phone numbers, prices, or invented home details.
 - Describe only the scene, camera style, lighting and mood.
 - Plain English, no emojis, no markdown.`
+
 func (s *Server) SendWeeklyPosts(ctx context.Context, now time.Time) {
 	if !s.assistant.Configured() {
 		return

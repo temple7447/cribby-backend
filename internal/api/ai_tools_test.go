@@ -99,3 +99,19 @@ func TestAIWriterRoommateMatchAndStaffHelpers(t *testing.T) {
 		t.Fatalf("reply: %v", rr)
 	}
 }
+
+func TestImagePromptAcceptsPlainTextAnswer(t *testing.T) {
+	e, admin, _, _ := adminAIFixture(t)
+	// Some free models skip the JSON and send the one sentence we asked for: use it instead of failing.
+	e.ai.reply = `"Bright exterior of a student housing complex, warm light, no people."`
+	out := e.expect(200, "POST", "/admin/ai/image-prompt", admin, obj{"post_text": "Find your next home"}).(obj)
+	if out["image_prompt"] != "Bright exterior of a student housing complex, warm light, no people." {
+		t.Fatalf("got %v", out)
+	}
+	// JSON still works as before.
+	e.ai.reply = `{"image_prompt":"A sunny street near campus"}`
+	out = e.expect(200, "POST", "/admin/ai/image-prompt", admin, obj{"post_text": "Find your next home"}).(obj)
+	if out["image_prompt"] != "A sunny street near campus" {
+		t.Fatalf("got %v", out)
+	}
+}

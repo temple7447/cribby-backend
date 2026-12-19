@@ -578,7 +578,7 @@ func aiFailureHint(err error) string {
 	case errors.As(err, &apiErr):
 		switch apiErr.Status {
 		case http.StatusTooManyRequests:
-			return " (reason: the free AI limit for today looks used up)"
+			return " (reason: the free AI providers are rate-limiting us right now; try again in a minute or two)"
 		case http.StatusUnauthorized, http.StatusForbidden:
 			return " (reason: OpenRouter rejected our key)"
 		case http.StatusPaymentRequired:

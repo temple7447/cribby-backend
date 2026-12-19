@@ -20,6 +20,12 @@ import (
 
 // askJSON sends one system prompt and one user brief and decodes the first JSON object in the reply.
 func (s *Server) askJSON(r *http.Request, system, brief string, out any) error {
+	return s.askJSONOr(r, system, brief, out, nil)
+}
+
+// askJSONOr is askJSON, except that when the model answers in plain text instead of JSON and onText is
+// given, onText gets that text (for answers that are one short string anyway) instead of an error.
+func (s *Server) askJSONOr(r *http.Request, system, brief string, out any, onText func(raw string)) error {
 	raw, err := s.assistant.Chat(r.Context(), []ai.Message{{Role: "system", Content: system}, {Role: "user", Content: brief}})
 	if err != nil {
 		var apiErr *ai.APIError
@@ -30,6 +36,10 @@ func (s *Server) askJSON(r *http.Request, system, brief string, out any) error {
 	}
 	start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}")
 	if start < 0 || end <= start || json.Unmarshal([]byte(raw[start:end+1]), out) != nil {
+		if onText != nil && strings.TrimSpace(raw) != "" {
+			onText(strings.TrimSpace(raw))
+			return nil
+		}
 		s.log.Warn("unparseable ai answer", "raw", truncate(raw, 300))
 		return httpErr(http.StatusBadGateway, "The AI gave an unusable answer. Please try again")
 	}

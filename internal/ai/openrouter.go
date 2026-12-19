@@ -222,11 +222,19 @@ func (c *Client) chatOnce(ctx context.Context, model string, msgs []Message) (st
 		return "", &APIError{Status: resp.StatusCode, Message: msg}
 	}
 	if len(out.Choices) == 0 {
-		return "", errors.New("openrouter: no choices in response")
+		return "", fmt.Errorf("openrouter: no choices in response (status %d, body %q)", resp.StatusCode, truncateRunes(strings.TrimSpace(string(raw)), 300))
 	}
 	reply := strings.TrimSpace(out.Choices[0].Message.Content)
 	if reply == "" {
 		return "", errors.New("openrouter: empty reply (model may have run out of tokens while reasoning)")
 	}
 	return reply, nil
+}
+
+// truncateRunes shortens s to at most n characters for log lines.
+func truncateRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }
