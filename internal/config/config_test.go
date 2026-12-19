@@ -77,7 +77,7 @@ func TestBackupModelDefaultsToAFreeModelAndCanBeTurnedOff(t *testing.T) {
 	t.Chdir(t.TempDir())
 	os.Unsetenv("OPENROUTER_FALLBACK_MODEL")
 	c := Load()
-	if c.OpenRouterModel != "nvidia/nemotron-3.5-lightning:free" || c.OpenRouterFallbackModel != "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free" {
+	if c.OpenRouterModel != "nvidia/nemotron-3.5-super-vl:free" || c.OpenRouterFallbackModel != "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free" {
 		t.Fatalf("models: %q then %q", c.OpenRouterModel, c.OpenRouterFallbackModel)
 	}
 	t.Setenv("OPENROUTER_FALLBACK_MODEL", "")
