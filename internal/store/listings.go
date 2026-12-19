@@ -14,7 +14,8 @@ import (
 const listingCols = `id, title, type, price_per, total, utilities_monthly, deposit, walk, latitude, longitude,
 	rating, reviews, verified, hot, video, is_hidden, grad, emoji, amenities, photos,
 	landlord_name, landlord_verified, landlord_response_rate, created_at,
-	owner_id, status, description, address, review_note, video_url, video_public_id, country`
+	owner_id, status, description, address, review_note, video_url, video_public_id, country,
+	available_from, bedrooms, bathrooms, capacity, gender`
 
 func scanListing(s rowScanner) (model.Listing, error) {
 	var l model.Listing
@@ -141,12 +142,14 @@ func CreateListing(ctx context.Context, ex db.Executor, l *model.Listing) (*mode
 	}
 	id, err := ex.InsertID(ctx, `INSERT INTO listings (title, type, price_per, total, utilities_monthly, deposit, walk,
 		latitude, longitude, rating, reviews, verified, hot, video, is_hidden, grad, emoji, amenities, photos,
-		landlord_name, landlord_verified, landlord_response_rate, owner_id, status, description, address, country)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		landlord_name, landlord_verified, landlord_response_rate, owner_id, status, description, address, country,
+		available_from, bedrooms, bathrooms, capacity, gender)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		l.Title, l.Type, l.PricePer, l.Total, l.UtilitiesMonthly, l.Deposit, l.Walk,
 		l.Latitude, l.Longitude, l.Rating, l.Reviews, l.Verified, l.Hot, l.Video, false, l.Grad, l.Emoji,
 		l.Amenities, l.Photos, l.LandlordName, l.LandlordVerified, l.LandlordResponseRate,
-		l.OwnerID, status, l.Description, l.Address, country.Normalize(l.Country))
+		l.OwnerID, status, l.Description, l.Address, country.Normalize(l.Country),
+		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender)
 	if err != nil {
 		return nil, err
 	}
@@ -157,9 +160,10 @@ func CreateListing(ctx context.Context, ex db.Executor, l *model.Listing) (*mode
 func UpdateListingDetails(ctx context.Context, ex db.Executor, l *model.Listing) error {
 	_, err := ex.Exec(ctx, `UPDATE listings SET title = ?, type = ?, price_per = ?, total = ?, utilities_monthly = ?,
 		deposit = ?, walk = ?, latitude = ?, longitude = ?, amenities = ?, description = ?, address = ?,
-		status = ?, review_note = ? WHERE id = ?`,
+		status = ?, review_note = ?, available_from = ?, bedrooms = ?, bathrooms = ?, capacity = ?, gender = ? WHERE id = ?`,
 		l.Title, l.Type, l.PricePer, l.Total, l.UtilitiesMonthly, l.Deposit, l.Walk, l.Latitude, l.Longitude,
-		l.Amenities, l.Description, l.Address, l.Status, l.ReviewNote, l.ID)
+		l.Amenities, l.Description, l.Address, l.Status, l.ReviewNote,
+		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender, l.ID)
 	return err
 }
 

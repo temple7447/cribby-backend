@@ -605,6 +605,14 @@ var goMigrations = []struct {
 		`CREATE INDEX ix_user_earnings_user ON user_earnings (user_id, created_at)`,
 		`CREATE INDEX ix_user_earnings_status ON user_earnings (status)`,
 	}},
+	// Room facts students filter on: when it is free (YYYY-MM-DD, '' = now), rooms, how many it fits, who it suits.
+	{"045_listing_room_facts", []string{
+		`ALTER TABLE listings ADD COLUMN available_from VARCHAR(10) NOT NULL DEFAULT ''`,
+		`ALTER TABLE listings ADD COLUMN bedrooms INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE listings ADD COLUMN bathrooms INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE listings ADD COLUMN capacity INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE listings ADD COLUMN gender VARCHAR(10) NOT NULL DEFAULT ''`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

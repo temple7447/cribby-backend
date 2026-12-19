@@ -578,3 +578,44 @@ func TestAdvancedListingFilters(t *testing.T) {
 	e.expect(422, "GET", "/listings?water=ocean", "", nil)
 	e.expect(422, "GET", "/listings?power=sometimes", "", nil)
 }
+
+func TestRoomFactsAreSavedEditedAndValidated(t *testing.T) {
+	e := newEnv(t)
+	token, _ := e.signup("roomfacts@gmail.com")
+
+	// Nothing said: the new fields are empty, not missing.
+	plain := e.expect(201, "POST", "/listings", token, apartment("Plain room")).(obj)
+	if plain["available_from"] != "" || plain["bedrooms"].(float64) != 0 || plain["capacity"].(float64) != 0 || plain["gender"] != "" {
+		t.Fatalf("defaults: %v", plain)
+	}
+
+	body := apartment("Facts room")
+	body["available_from"] = "2027-01-15"
+	body["bedrooms"], body["bathrooms"], body["capacity"], body["gender"] = 3, 2, 4, "Female"
+	out := e.expect(201, "POST", "/listings", token, body).(obj)
+	if out["available_from"] != "2027-01-15" || out["bedrooms"].(float64) != 3 || out["bathrooms"].(float64) != 2 ||
+		out["capacity"].(float64) != 4 || out["gender"] != "female" {
+		t.Fatalf("saved: %v", out)
+	}
+
+	// Editing changes them; "any" means anyone and is stored as empty.
+	body["bedrooms"], body["gender"], body["available_from"] = 2, "any", ""
+	edited := e.expect(200, "PATCH", path("/listings/%d", id(out)), token, body).(obj)
+	if edited["bedrooms"].(float64) != 2 || edited["gender"] != "" || edited["available_from"] != "" {
+		t.Fatalf("edited: %v", edited)
+	}
+
+	for name, bad := range map[string]obj{
+		"date":     {"available_from": "15/01/2027"},
+		"far date": {"available_from": "2099-01-01"},
+		"rooms":    {"bedrooms": 99},
+		"capacity": {"capacity": -1},
+		"gender":   {"gender": "robots"},
+	} {
+		b := apartment("Bad " + name)
+		for k, v := range bad {
+			b[k] = v
+		}
+		e.expect(422, "POST", "/listings", token, b)
+	}
+}

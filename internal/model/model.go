@@ -83,6 +83,11 @@ type Listing struct {
 	VideoPublicID        *string             `json:"-"`
 	Checklist            *Checklist          `json:"checklist,omitempty"` // only on a single listing, not in lists
 	Boosted              bool                `json:"boosted"`             // a paid featured spot is running
+	AvailableFrom        string              `json:"available_from"`      // YYYY-MM-DD the room is free from; "" = available now
+	Bedrooms             int                 `json:"bedrooms"`            // 0 = not said
+	Bathrooms            int                 `json:"bathrooms"`           // 0 = not said
+	Capacity             int                 `json:"capacity"`            // how many people it fits; 0 = not said
+	Gender               string              `json:"gender"`              // "" (anyone) | male | female
 }
 
 // Listing statuses. Only approved listings are public.

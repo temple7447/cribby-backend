@@ -34,6 +34,8 @@ const (
 	maxListingTypeLen  = 40
 	maxListingAmenity  = 40
 	maxListingAmenitys = 20
+	maxRoomCount       = 20
+	maxCapacity        = 30
 )
 
 // listingInput is what a user can set on their own listing.
@@ -49,7 +51,12 @@ type listingInput struct {
 	Address          string   `json:"address"`
 	Description      string   `json:"description"`
 	Amenities        []string `json:"amenities"`
-	Country          string   `json:"country"` // ISO code; defaults to the poster's country
+	Country          string   `json:"country"`        // ISO code; defaults to the poster's country
+	AvailableFrom    string   `json:"available_from"` // YYYY-MM-DD, "" = available now
+	Bedrooms         int      `json:"bedrooms"`
+	Bathrooms        int      `json:"bathrooms"`
+	Capacity         int      `json:"capacity"` // how many people it fits
+	Gender           string   `json:"gender"`   // "" or "any" (anyone) | male | female
 }
 
 func (in *listingInput) clean() error {
@@ -95,6 +102,30 @@ func (in *listingInput) clean() error {
 		amenities = amenities[:maxListingAmenitys]
 	}
 	in.Amenities = amenities
+	in.AvailableFrom = strings.TrimSpace(in.AvailableFrom)
+	if in.AvailableFrom != "" {
+		d, err := time.Parse("2006-01-02", in.AvailableFrom)
+		if err != nil {
+			return httpErr(http.StatusUnprocessableEntity, "Enter the available-from date as year-month-day")
+		}
+		if d.After(time.Now().UTC().AddDate(2, 0, 0)) {
+			return httpErr(http.StatusUnprocessableEntity, "The available-from date is too far away")
+		}
+	}
+	if in.Bedrooms < 0 || in.Bedrooms > maxRoomCount || in.Bathrooms < 0 || in.Bathrooms > maxRoomCount {
+		return httpErr(http.StatusUnprocessableEntity, "Bedrooms and bathrooms must be between 0 and 20")
+	}
+	if in.Capacity < 0 || in.Capacity > maxCapacity {
+		return httpErr(http.StatusUnprocessableEntity, "How many people it fits must be between 0 and 30")
+	}
+	switch g := strings.ToLower(strings.TrimSpace(in.Gender)); g {
+	case "", "any":
+		in.Gender = ""
+	case "male", "female":
+		in.Gender = g
+	default:
+		return httpErr(http.StatusUnprocessableEntity, "Choose anyone, male or female for who the home suits")
+	}
 	return nil
 }
 
@@ -170,6 +201,7 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 		Latitude: in.Latitude, Longitude: in.Longitude, Grad: "from-coral to-sunshine", Emoji: "🏠",
 		Amenities: in.Amenities, LandlordName: publicName(user), LandlordVerified: verified, OwnerID: &owner, Status: status,
 		Description: in.Description, Address: in.Address, Country: listingCountry(in.Country, user.Country),
+		AvailableFrom: in.AvailableFrom, Bedrooms: in.Bedrooms, Bathrooms: in.Bathrooms, Capacity: in.Capacity, Gender: in.Gender,
 	})
 	if err != nil {
 		return err
@@ -232,6 +264,7 @@ func (s *Server) updateListing(w http.ResponseWriter, r *http.Request) error {
 	}
 	l.Latitude, l.Longitude, l.Address, l.Description, l.Amenities = in.Latitude, in.Longitude, in.Address, in.Description, in.Amenities
 	l.Walk = s.walkMinutes(r.Context(), user, *in.Latitude, *in.Longitude)
+	l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender = in.AvailableFrom, in.Bedrooms, in.Bathrooms, in.Capacity, in.Gender
 	if !can(user, PermListings) {
 		stay, err := s.staysLive(r.Context(), user, l)
 		if err != nil {

@@ -21,7 +21,8 @@ func listingTargets(l *model.Listing) []any {
 	return []any{&l.ID, &l.Title, &l.Type, &l.PricePer, &l.Total, &l.UtilitiesMonthly, &l.Deposit, &l.Walk,
 		&l.Latitude, &l.Longitude, &l.Rating, &l.Reviews, &l.Verified, &l.Hot, &l.Video, &l.IsHidden,
 		&l.Grad, &l.Emoji, &l.Amenities, &l.Photos, &l.LandlordName, &l.LandlordVerified,
-		&l.LandlordResponseRate, &l.CreatedAt, &l.OwnerID, &l.Status, &l.Description, &l.Address, &l.ReviewNote, &l.VideoURL, &l.VideoPublicID, &l.Country}
+		&l.LandlordResponseRate, &l.CreatedAt, &l.OwnerID, &l.Status, &l.Description, &l.Address, &l.ReviewNote, &l.VideoURL, &l.VideoPublicID, &l.Country,
+		&l.AvailableFrom, &l.Bedrooms, &l.Bathrooms, &l.Capacity, &l.Gender}
 }
 
 func userTargets(u *model.User) []any {
