@@ -567,7 +567,30 @@ func (s *Server) assistantError(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return httpErr(http.StatusGatewayTimeout, "The assistant took too long — please try again")
 	}
-	return httpErr(http.StatusBadGateway, "The assistant is busy right now — please try again in a moment")
+	return httpErr(http.StatusBadGateway, "The assistant is busy right now — please try again in a moment"+aiFailureHint(err))
+}
+
+// aiFailureHint says, in plain words we wrote ourselves (never the provider's text), why every model failed,
+// so the owner can tell a used-up daily limit from a bad key or a retired model.
+func aiFailureHint(err error) string {
+	var apiErr *ai.APIError
+	switch {
+	case errors.As(err, &apiErr):
+		switch apiErr.Status {
+		case http.StatusTooManyRequests:
+			return " (reason: the free AI limit for today looks used up)"
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return " (reason: OpenRouter rejected our key)"
+		case http.StatusPaymentRequired:
+			return " (reason: OpenRouter wants credit for this model)"
+		case http.StatusNotFound, http.StatusGone:
+			return " (reason: a model is no longer available)"
+		}
+		return fmt.Sprintf(" (reason: OpenRouter error %d)", apiErr.Status)
+	case strings.Contains(err.Error(), "empty reply"):
+		return " (reason: the model sent back nothing)"
+	}
+	return ""
 }
 
 // validateChat enforces the same rules as the student concierge.
