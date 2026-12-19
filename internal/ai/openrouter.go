@@ -59,8 +59,10 @@ func New(apiKey, model string, reasoning bool) *Client {
 		HTTP:      &http.Client{Timeout: 90 * time.Second},
 		MaxTokens: 6000, // thinking tokens count against this too; long JSON plans were being cut off at 1500
 
-		AttemptTimeout: 35 * time.Second,
-		TotalTimeout:   80 * time.Second,
+		// nemotron-3.5-super-vl needs 40-50s for the long advisor answers, so the first model gets 55s and a
+		// backup still has room inside the total.
+		AttemptTimeout: 55 * time.Second,
+		TotalTimeout:   90 * time.Second,
 	}
 }
 
@@ -201,7 +203,10 @@ func (c *Client) chatOnce(ctx context.Context, model string, msgs []Message) (st
 		return "", err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if readErr != nil {
+		return "", readErr // usually the attempt's timeout hit while the reply was still coming
+	}
 
 	var out struct {
 		Choices []struct {
