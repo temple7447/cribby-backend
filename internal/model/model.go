@@ -599,6 +599,7 @@ type OwnerListingStat struct {
 	Title           string  `json:"title"`
 	Status          string  `json:"status"` // pending | approved | rejected
 	PricePer        int     `json:"price_per"`
+	RentPeriod      string  `json:"rent_period"`
 	Rating          float64 `json:"rating"`
 	Reviews         int     `json:"reviews"`
 	Views7d         int     `json:"views_7d"` // different people who opened it in the last 7 days

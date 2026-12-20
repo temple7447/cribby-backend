@@ -16,6 +16,7 @@ type AgentHome struct {
 	Status     string  `json:"status"` // pending, approved, rejected
 	ReviewNote string  `json:"review_note"`
 	PricePer   int     `json:"price_per"`
+	RentPeriod string  `json:"rent_period"`
 	Country    string  `json:"country"`
 	Hidden     bool    `json:"hidden"`
 	Bookings   int     `json:"bookings"` // approved bookings
@@ -27,9 +28,9 @@ type AgentHome struct {
 func AgentHomes(ctx context.Context, ex db.Executor, agentID int) ([]AgentHome, error) {
 	return queryList(ctx, ex, func(s rowScanner) (AgentHome, error) {
 		var h AgentHome
-		err := s.Scan(&h.ID, &h.Title, &h.Status, &h.ReviewNote, &h.PricePer, &h.Country, &h.Hidden, &h.Bookings, &h.Requests, &h.Saves, &h.CreatedAt)
+		err := s.Scan(&h.ID, &h.Title, &h.Status, &h.ReviewNote, &h.PricePer, &h.RentPeriod, &h.Country, &h.Hidden, &h.Bookings, &h.Requests, &h.Saves, &h.CreatedAt)
 		return h, err
-	}, `SELECT l.id, l.title, l.status, COALESCE(l.review_note, ''), l.price_per, l.country, l.is_hidden,
+	}, `SELECT l.id, l.title, l.status, COALESCE(l.review_note, ''), l.price_per, l.rent_period, l.country, l.is_hidden,
 		(SELECT COUNT(*) FROM bookings b WHERE b.listing_id = l.id AND b.status = 'approved'),
 		(SELECT COUNT(*) FROM bookings b WHERE b.listing_id = l.id),
 		(SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id),

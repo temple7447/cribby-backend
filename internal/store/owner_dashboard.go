@@ -11,9 +11,9 @@ import (
 func OwnerListingStats(ctx context.Context, ex db.Executor, ownerID int, since string) ([]model.OwnerListingStat, error) {
 	return queryList(ctx, ex, func(s rowScanner) (model.OwnerListingStat, error) {
 		var o model.OwnerListingStat
-		err := s.Scan(&o.ID, &o.Title, &o.Status, &o.PricePer, &o.Rating, &o.Reviews, &o.Views7d, &o.ViewsTotal, &o.Saves, &o.Chats, &o.PendingRequests, &o.ApprovedBooking, &o.HeldDeposits)
+		err := s.Scan(&o.ID, &o.Title, &o.Status, &o.PricePer, &o.RentPeriod, &o.Rating, &o.Reviews, &o.Views7d, &o.ViewsTotal, &o.Saves, &o.Chats, &o.PendingRequests, &o.ApprovedBooking, &o.HeldDeposits)
 		return o, err
-	}, `SELECT l.id, l.title, l.status, l.price_per, l.rating, l.reviews,
+	}, `SELECT l.id, l.title, l.status, l.price_per, l.rent_period, l.rating, l.reviews,
 		(SELECT COUNT(*) FROM listing_views v WHERE v.listing_id = l.id AND v.day >= ?),
 		(SELECT COUNT(*) FROM listing_views v WHERE v.listing_id = l.id),
 		(SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id),
