@@ -22,7 +22,7 @@ func listingTargets(l *model.Listing) []any {
 		&l.Latitude, &l.Longitude, &l.Rating, &l.Reviews, &l.Verified, &l.Hot, &l.Video, &l.IsHidden,
 		&l.Grad, &l.Emoji, &l.Amenities, &l.Photos, &l.LandlordName, &l.LandlordVerified,
 		&l.LandlordResponseRate, &l.CreatedAt, &l.OwnerID, &l.Status, &l.Description, &l.Address, &l.ReviewNote, &l.VideoURL, &l.VideoPublicID, &l.Country,
-		&l.AvailableFrom, &l.Bedrooms, &l.Bathrooms, &l.Capacity, &l.Gender}
+		&l.AvailableFrom, &l.Bedrooms, &l.Bathrooms, &l.Capacity, &l.Gender, &l.RentPeriod}
 }
 
 func userTargets(u *model.User) []any {

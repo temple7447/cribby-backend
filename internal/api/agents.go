@@ -25,7 +25,7 @@ var agentRanks = []map[string]any{
 
 var agentRules = []string{
 	"Never charge a student any fee. Breaking this ends your place at once.",
-	"Only post homes you have seen in person, with real photos, the right price per person per month and the right map pin.",
+	"Only post homes you have seen in person, with real photos, the right price per person (per month or per year, as the rent is paid) and the right map pin.",
 	"Never take a deposit or rent in cash or to your own account. Students pay only through Cribby.",
 	"Be on time for viewings and treat students and landlords with respect.",
 	"Three proven complaints and you are removed.",

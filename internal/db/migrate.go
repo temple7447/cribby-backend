@@ -646,6 +646,10 @@ var goMigrations = []struct {
 		`ALTER TABLE listings ADD COLUMN approved_at {TS}`,
 		`UPDATE listings SET approved_at = created_at WHERE status = 'approved'`,
 	}},
+	// In parts of Nigeria and Africa rent is paid per year. price_per and total are for the chosen period.
+	{"049_listing_rent_period", []string{
+		`ALTER TABLE listings ADD COLUMN rent_period VARCHAR(10) NOT NULL DEFAULT 'month'`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

@@ -16,7 +16,7 @@ const listingCols = `id, title, type, price_per, total, utilities_monthly, depos
 	rating, reviews, verified, hot, video, is_hidden, grad, emoji, amenities, photos,
 	landlord_name, landlord_verified, landlord_response_rate, created_at,
 	owner_id, status, description, address, review_note, video_url, video_public_id, country,
-	available_from, bedrooms, bathrooms, capacity, gender`
+	available_from, bedrooms, bathrooms, capacity, gender, rent_period`
 
 func scanListing(s rowScanner) (model.Listing, error) {
 	var l model.Listing
@@ -53,7 +53,8 @@ func SearchListings(ctx context.Context, ex db.Executor, f ListingSearch) ([]*mo
 		where, args = []string{"1 = ?"}, []any{1}
 	}
 	if f.MaxPrice != nil {
-		where, args = append(where, "price_per <= ?"), append(args, *f.MaxPrice)
+		// The budget is a month figure; homes quoted per year are compared by their monthly share.
+		where, args = append(where, "(CASE WHEN rent_period = 'year' THEN price_per / 12.0 ELSE price_per END) <= ?"), append(args, *f.MaxPrice)
 	}
 	if f.MaxWalk != nil {
 		where, args = append(where, "walk <= ?"), append(args, *f.MaxWalk)
@@ -148,13 +149,13 @@ func CreateListing(ctx context.Context, ex db.Executor, l *model.Listing) (*mode
 	id, err := ex.InsertID(ctx, `INSERT INTO listings (title, type, price_per, total, utilities_monthly, deposit, walk,
 		latitude, longitude, rating, reviews, verified, hot, video, is_hidden, grad, emoji, amenities, photos,
 		landlord_name, landlord_verified, landlord_response_rate, owner_id, status, description, address, country,
-		available_from, bedrooms, bathrooms, capacity, gender)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		available_from, bedrooms, bathrooms, capacity, gender, rent_period)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		l.Title, l.Type, l.PricePer, l.Total, l.UtilitiesMonthly, l.Deposit, l.Walk,
 		l.Latitude, l.Longitude, l.Rating, l.Reviews, l.Verified, l.Hot, l.Video, false, l.Grad, l.Emoji,
 		l.Amenities, l.Photos, l.LandlordName, l.LandlordVerified, l.LandlordResponseRate,
 		l.OwnerID, status, l.Description, l.Address, country.Normalize(l.Country),
-		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender)
+		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender, rentPeriod(l.RentPeriod))
 	if err != nil {
 		return nil, err
 	}
@@ -170,10 +171,10 @@ func CreateListing(ctx context.Context, ex db.Executor, l *model.Listing) (*mode
 func UpdateListingDetails(ctx context.Context, ex db.Executor, l *model.Listing) error {
 	if _, err := ex.Exec(ctx, `UPDATE listings SET title = ?, type = ?, price_per = ?, total = ?, utilities_monthly = ?,
 		deposit = ?, walk = ?, latitude = ?, longitude = ?, amenities = ?, description = ?, address = ?,
-		status = ?, review_note = ?, available_from = ?, bedrooms = ?, bathrooms = ?, capacity = ?, gender = ? WHERE id = ?`,
+		status = ?, review_note = ?, available_from = ?, bedrooms = ?, bathrooms = ?, capacity = ?, gender = ?, rent_period = ? WHERE id = ?`,
 		l.Title, l.Type, l.PricePer, l.Total, l.UtilitiesMonthly, l.Deposit, l.Walk, l.Latitude, l.Longitude,
 		l.Amenities, l.Description, l.Address, l.Status, l.ReviewNote,
-		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender, l.ID); err != nil {
+		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender, rentPeriod(l.RentPeriod), l.ID); err != nil {
 		return err
 	}
 	if l.Status != model.ListingApproved { // sent back for review: the 30 days start again when it is approved
@@ -307,4 +308,12 @@ func HomesDueFallbackReward(ctx context.Context, ex db.Executor, now time.Time) 
 		out = append(out, [2]int{l, o})
 	}
 	return out, rows.Err()
+}
+
+// rentPeriod keeps only the two valid values; anything else is a monthly rent.
+func rentPeriod(p string) string {
+	if p == model.RentYear {
+		return model.RentYear
+	}
+	return model.RentMonth
 }

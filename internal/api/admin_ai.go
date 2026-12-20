@@ -195,12 +195,12 @@ func (s *Server) reportEvidence(ctx context.Context, report *model.Report) (stri
 			} else if n > 0 {
 				signals["market_median_price_per"], signals["market_sample"] = med, n
 				marketNote = fmt.Sprintf("MARKET CONTEXT (our own other %q listings): median %s per person/month across %d listing(s)%s. This listing asks %s.\n",
-					l.Type, country.Money(l.Country, med), n, map[bool]string{true: " — a small sample, so treat it loosely", false: ""}[n < 5], country.Money(l.Country, l.PricePer))
+					l.Type, country.Money(l.Country, med), n, map[bool]string{true: " — a small sample, so treat it loosely", false: ""}[n < 5], country.Money(l.Country, l.MonthlyRent())+" a month")
 			} else {
 				marketNote = "MARKET CONTEXT: none available (no comparable listings) — do not judge the price.\n"
 			}
-			fmt.Fprintf(&b, "Listing: %s (%s)\nType: %s | %s per person/month | %s total/month | deposit %s | %d min walk to campus\nVerified listing: %v | landlord: %s (verified: %v, response rate %d%%)\nPhotos: %d | amenities: %s | rating %.1f from %d reviews | listed %s ago",
-				l.Title, country.Get(l.Country).Name, l.Type, country.Money(l.Country, l.PricePer), country.Money(l.Country, l.Total), country.Money(l.Country, l.Deposit), l.Walk, l.Verified, l.LandlordName, l.LandlordVerified,
+			fmt.Fprintf(&b, "Listing: %s (%s)\nType: %s | %s %s | %s total | deposit %s | %d min walk to campus\nVerified listing: %v | landlord: %s (verified: %v, response rate %d%%)\nPhotos: %d | amenities: %s | rating %.1f from %d reviews | listed %s ago",
+				l.Title, country.Get(l.Country).Name, l.Type, country.Money(l.Country, l.PricePer), l.RentPeriodText(), country.Money(l.Country, l.Total), country.Money(l.Country, l.Deposit), l.Walk, l.Verified, l.LandlordName, l.LandlordVerified,
 				l.LandlordResponseRate, len(l.Photos), strings.Join(l.Amenities, ", "), l.Rating, l.Reviews, humanAge(time.Since(l.CreatedAt.Time)))
 		}
 	case "roommate_profile":
@@ -255,7 +255,7 @@ func (s *Server) marketMedian(ctx context.Context, l *model.Listing) (median, n 
 	var prices []int
 	for _, o := range all {
 		if o.ID != l.ID && o.Type == l.Type {
-			prices = append(prices, o.PricePer)
+			prices = append(prices, o.MonthlyRent())
 		}
 	}
 	if len(prices) == 0 {

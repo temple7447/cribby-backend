@@ -86,7 +86,7 @@ func depositAmount(l *model.Listing) int {
 	if l.Deposit > 0 {
 		return l.Deposit
 	}
-	return l.PricePer
+	return l.MonthlyRent()
 }
 
 func (s *Server) createDeposit(w http.ResponseWriter, r *http.Request) error {

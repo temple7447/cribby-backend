@@ -43,6 +43,7 @@ type listingInput struct {
 	Title            string   `json:"title"`
 	Type             string   `json:"type"`
 	PricePer         int      `json:"price_per"`
+	RentPeriod       string   `json:"rent_period"` // what price_per and total cover: "month" (default) or "year"
 	Total            *int     `json:"total"`
 	UtilitiesMonthly int      `json:"utilities_monthly"`
 	Deposit          int      `json:"deposit"`
@@ -117,6 +118,14 @@ func (in *listingInput) clean() error {
 	}
 	if in.Capacity < 0 || in.Capacity > maxCapacity {
 		return httpErr(http.StatusUnprocessableEntity, "How many people it fits must be between 0 and 30")
+	}
+	switch rp := strings.ToLower(strings.TrimSpace(in.RentPeriod)); rp {
+	case "":
+		in.RentPeriod = ""
+	case model.RentMonth, model.RentYear:
+		in.RentPeriod = rp
+	default:
+		return httpErr(http.StatusUnprocessableEntity, "Choose whether the rent is per month or per year")
 	}
 	switch g := strings.ToLower(strings.TrimSpace(in.Gender)); g {
 	case "", "any":
@@ -196,7 +205,7 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 		status = model.ListingApproved
 	}
 	created, err := store.CreateListing(ctx, ex, &model.Listing{
-		Title: in.Title, Type: in.Type, PricePer: in.PricePer, Total: total, UtilitiesMonthly: in.UtilitiesMonthly,
+		Title: in.Title, Type: in.Type, PricePer: in.PricePer, RentPeriod: in.RentPeriod, Total: total, UtilitiesMonthly: in.UtilitiesMonthly,
 		Deposit: in.Deposit, Walk: s.walkMinutes(ctx, user, *in.Latitude, *in.Longitude),
 		Latitude: in.Latitude, Longitude: in.Longitude, Grad: "from-coral to-sunshine", Emoji: "🏠",
 		Amenities: in.Amenities, LandlordName: publicName(user), LandlordVerified: verified, OwnerID: &owner, Status: status,
@@ -258,6 +267,9 @@ func (s *Server) updateListing(w http.ResponseWriter, r *http.Request) error {
 		l.Verified = false // it must be checked again at the new place
 	}
 	l.Title, l.Type, l.PricePer, l.UtilitiesMonthly, l.Deposit = in.Title, in.Type, in.PricePer, in.UtilitiesMonthly, in.Deposit
+	if in.RentPeriod != "" { // an older app that doesn't send it keeps the period the home already has
+		l.RentPeriod = in.RentPeriod
+	}
 	l.Total = in.PricePer
 	if in.Total != nil {
 		l.Total = *in.Total

@@ -619,3 +619,48 @@ func TestRoomFactsAreSavedEditedAndValidated(t *testing.T) {
 		e.expect(422, "POST", "/listings", token, b)
 	}
 }
+
+// Rent can be quoted per year. The period is kept, an older app that omits it doesn't reset it, and
+// a monthly budget search compares a yearly home by its monthly share.
+func TestRentCanBePerYear(t *testing.T) {
+	e := newEnv(t)
+	token, _ := e.signup("yearly@gmail.com")
+	body := apartment("Yearly rent flat")
+	body["price_per"] = 600000
+	body["rent_period"] = "year"
+	made := e.expect(201, "POST", "/listings", token, body).(obj)
+	lid := id(made)
+	if made["rent_period"] != "year" {
+		t.Fatalf("period lost: %v", made["rent_period"])
+	}
+	plain := e.expect(201, "POST", "/listings", token, apartment("Monthly rent flat")).(obj)
+	if plain["rent_period"] != "month" {
+		t.Fatalf("default should be month: %v", plain["rent_period"])
+	}
+	bad := apartment("Weekly rent flat")
+	bad["rent_period"] = "week"
+	e.expect(422, "POST", "/listings", token, bad)
+
+	// editing without the field keeps the home yearly
+	edit := apartment("Yearly rent flat")
+	edit["price_per"] = 660000
+	got := e.expect(200, "PATCH", path("/listings/%d", lid), token, edit).(obj)
+	if got["rent_period"] != "year" || got["price_per"].(float64) != 660000 {
+		t.Fatalf("edit changed the period: %v", got)
+	}
+	adminTok, admin := e.signup("yearboss@gmail.com")
+	e.makeAdmin(id(admin))
+	e.expect(200, "PATCH", path("/admin/listings/%d/review", lid), adminTok, obj{"decision": "approve"})
+	// 660,000 a year is 55,000 a month: inside a 60,000 budget, outside a 50,000 one.
+	has := func(max int) bool {
+		for _, l := range list(e.expect(200, "GET", path("/listings?max_price=%d", max), "", nil)) {
+			if id(l.(obj)) == lid {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(60000) || has(50000) {
+		t.Fatalf("budget search ignores the yearly price: 60k=%v 50k=%v", has(60000), has(50000))
+	}
+}

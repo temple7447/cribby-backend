@@ -45,10 +45,12 @@ type Photo struct {
 }
 
 type Listing struct {
-	ID                   int                 `json:"id"`
-	Title                string              `json:"title"`
-	Type                 string              `json:"type"`
-	PricePer             int                 `json:"price_per"`
+	ID       int    `json:"id"`
+	Title    string `json:"title"`
+	Type     string `json:"type"`
+	PricePer int    `json:"price_per"`
+	// RentPeriod says what price_per and total cover: "month" (default) or "year".
+	RentPeriod           string              `json:"rent_period"`
 	Total                int                 `json:"total"`
 	UtilitiesMonthly     int                 `json:"utilities_monthly"`
 	Deposit              int                 `json:"deposit"`
@@ -630,4 +632,27 @@ type SavedSearch struct {
 	Power                string   `json:"power"`
 	CreatedAt            db.Time  `json:"created_at"`
 	LastSentAt           *db.Time `json:"last_sent_at"`
+}
+
+// RentYear and RentMonth are the two ways a home's rent can be quoted.
+const (
+	RentMonth = "month"
+	RentYear  = "year"
+)
+
+// MonthlyRent is the per-person rent worked out as a month, so homes quoted per year and per month
+// can be compared, filtered and sorted together.
+func (l *Listing) MonthlyRent() int {
+	if l.RentPeriod == RentYear {
+		return (l.PricePer + 6) / 12
+	}
+	return l.PricePer
+}
+
+// RentPeriodText is the phrase after the price: "per person per month" or "per person per year".
+func (l *Listing) RentPeriodText() string {
+	if l.RentPeriod == RentYear {
+		return "per person per year"
+	}
+	return "per person per month"
 }

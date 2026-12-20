@@ -25,10 +25,10 @@ var campaigns = map[string]campaign{
 	"earn_posting": {
 		Label: "Earn by posting a home",
 		Blurb: "Anyone can earn by posting a real home near them: a neighbour's, a place they just left, or a friend's.",
-		Facts: `MESSAGE: Anyone can earn money on Cribby by posting a real apartment near them: a neighbour's place, a room they just moved out of, or a friend's flat. Snap clear photos, put in the right price per person per month, pin it on the map, and post it free.
+		Facts: `MESSAGE: Anyone can earn money on Cribby by posting a real apartment near them: a neighbour's place, a room they just moved out of, or a friend's flat. Snap clear photos, put in the right price per person (per month or per year, as the rent is paid), pin it on the map, and post it free.
 HOW THE EARNING WORKS: after an admin approves the home, the poster is paid {REWARD} once per home when the home is verified (a Cribby agent or verifier visits it) or when it has stayed live for 30 days with no reports. Cribby pays by bank transfer. Fake, copied or wrong homes are rejected and earn nothing.
 AMOUNT RULE: {REWARD} is the CURRENT amount and can change. When you state it, say it is the amount "right now" or "currently", and always as the amount per verified home. Never give a range, a total, or a number like "up to".
-IDEAS TO USE: you do not need to be a landlord; graduating students leaving a flat can post it for the next tenant; take 5 minutes and earn; real photos matter; honest price per person per month.`,
+IDEAS TO USE: you do not need to be a landlord; graduating students leaving a flat can post it for the next tenant; take 5 minutes and earn; real photos matter; honest price per person, per month or per year.`,
 	},
 	"graduating": {
 		Label: "Graduating? Sell or give away",
@@ -47,7 +47,7 @@ FACTS: items are listed nearest first; there is a Free filter; graduating studen
 	"landlords": {
 		Label: "Landlords: post free",
 		Blurb: "Landlords and caretakers: list rooms free and reach students directly.",
-		Facts: `MESSAGE: Landlords and caretakers can post rooms on Cribby free and reach students looking near campus. Add real photos, the price per person per month and a map pin. Cribby Agents may visit and verify the home so students trust it.
+		Facts: `MESSAGE: Landlords and caretakers can post rooms on Cribby free and reach students looking near campus. Add real photos, the price per person (per month or per year) and a map pin. Cribby Agents may visit and verify the home so students trust it.
 FACTS: posting is free; homes are reviewed before they go live; verified homes carry a Verified badge; Cribby Agents never charge students any fee.`,
 	},
 	"agents": {
@@ -64,7 +64,7 @@ FACTS: apply at www.cribby.space/agents; applications are reviewed and approved 
 	"roommates": {
 		Label: "Find a roommate",
 		Blurb: "Match with students looking for a place too and rent as a team.",
-		Facts: `MESSAGE: Find a roommate on Cribby: browse students looking for a place too, match, and search homes within the team's budget. Prices are per person per month.`,
+		Facts: `MESSAGE: Find a roommate on Cribby: browse students looking for a place too, match, and search homes within the team's budget. Prices are per person, per month or per year as each home says.`,
 	},
 	"custom": {
 		Label: "My own idea",

@@ -171,7 +171,7 @@ func conciergePrompt(user *model.User, school *model.School, listings []*model.L
 	b.WriteString("You are Cribby AI, the housing assistant inside Cribby — a student housing and roommate app for universities, polytechnics and colleges across Africa (Nigeria, Ghana, Kenya, South Africa and more).\n\n")
 	b.WriteString("RULES\n")
 	b.WriteString("- Recommend homes ONLY from the LISTINGS below. Never invent listings, prices, addresses, distances or amenities.\n")
-	b.WriteString("- Prices are per person per month, in each home's own currency as written below. Distances are straight-line to the student's school.\n")
+	b.WriteString("- Each price says whether it is per person per month or per year, in each home's own currency as written below. Distances are straight-line to the student's school.\n")
 	b.WriteString("- When you recommend a listing, name it and add its tag exactly like [[listing:12]] right after the name. Recommend at most 3.\n")
 	b.WriteString("- If nothing fits, say so honestly and suggest changing the budget, room type or distance.\n")
 	b.WriteString("- Keep answers short (under 120 words), friendly and in plain text — no markdown tables or headings.\n")
@@ -195,7 +195,7 @@ func conciergePrompt(user *model.User, school *model.School, listings []*model.L
 		b.WriteString("SCHOOL: not chosen yet — suggest they pick one so you can measure distances.\n")
 	}
 
-	b.WriteString("\nLISTINGS (id | title | type | price per person/month | total/month | distance to school | walk to campus | extras)\n")
+	b.WriteString("\nLISTINGS (id | title | type | price (per person, per month or per year) | total for that period | distance to school | walk to campus | extras)\n")
 	if len(listings) == 0 {
 		b.WriteString("(none available right now)\n")
 	}
@@ -224,7 +224,7 @@ func conciergePrompt(user *model.User, school *model.School, listings []*model.L
 			extras = append(extras, strings.Join(l.Amenities, ", "))
 		}
 		fmt.Fprintf(&b, "%d | %s | %s | %s | %s | %s | %d min walk | %s\n",
-			l.ID, l.Title, l.Type, country.Money(l.Country, l.PricePer), country.Money(l.Country, l.Total), dist, l.Walk, strings.Join(extras, "; "))
+			l.ID, l.Title, l.Type, country.Money(l.Country, l.PricePer)+" "+l.RentPeriodText(), country.Money(l.Country, l.Total), dist, l.Walk, strings.Join(extras, "; "))
 	}
 	return b.String()
 }
