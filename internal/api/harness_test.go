@@ -295,14 +295,15 @@ func (f *fakeGoogle) called(name string) int {
 
 // fakeAI stands in for OpenRouter: it records the request and returns a canned reply.
 type fakeAI struct {
-	srv    *httptest.Server
-	client *ai.Client
-	mu     sync.Mutex
-	reply  string
-	status int
-	last   map[string]any // the last request body
-	auth   string
-	calls  int
+	srv     *httptest.Server
+	client  *ai.Client
+	mu      sync.Mutex
+	reply   string
+	replies []string // answers handed out first, one per call, before reply is used
+	status  int
+	last    map[string]any // the last request body
+	auth    string
+	calls   int
 }
 
 func newFakeAI() *fakeAI {
@@ -318,8 +319,12 @@ func newFakeAI() *fakeAI {
 			fmt.Fprint(w, `{"error":{"message":"rate limited upstream"}}`)
 			return
 		}
+		answer := f.reply
+		if len(f.replies) > 0 {
+			answer, f.replies = f.replies[0], f.replies[1:]
+		}
 		out, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{
-			"message": map[string]any{"content": f.reply, "reasoning": "PRIVATE CHAIN OF THOUGHT"}}}})
+			"message": map[string]any{"content": answer, "reasoning": "PRIVATE CHAIN OF THOUGHT"}}}})
 		w.Write(out)
 	}))
 	f.client = ai.New("or-test-key", "test/model:free", true)

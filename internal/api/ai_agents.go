@@ -120,15 +120,25 @@ func (s *Server) weeklyPosts(ctx context.Context, now time.Time) ([]socialPost, 
 			fmt.Fprintf(&b, "%d | %s | %s | %s | %s | %v\n", l.ID, clipText(l.Title, 80), l.Type, country.Get(l.Country).Name, country.Money(l.Country, l.PricePer), l.Verified)
 		}
 	}
-	raw, err := s.assistant.Chat(ctx, []ai.Message{{Role: "system", Content: weeklyPostsPrompt}, {Role: "user", Content: data(b.String())}})
-	if err != nil {
-		return nil, err
-	}
-	start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}")
+	// A free model sometimes answers in the wrong shape (cut off, extra text): ask once more before giving up.
 	var out struct {
 		Posts []socialPost `json:"posts"`
 	}
-	if start < 0 || end <= start || json.Unmarshal([]byte(raw[start:end+1]), &out) != nil {
+	parsed := false
+	for attempt := 0; attempt < 2 && !parsed; attempt++ {
+		raw, err := s.assistant.Chat(ctx, []ai.Message{{Role: "system", Content: weeklyPostsPrompt}, {Role: "user", Content: data(b.String())}})
+		if err != nil {
+			return nil, err
+		}
+		out.Posts = nil
+		start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}")
+		if start >= 0 && end > start && json.Unmarshal([]byte(raw[start:end+1]), &out) == nil && len(out.Posts) > 0 {
+			parsed = true
+		} else {
+			s.log.Warn("unparseable weekly posts answer", "attempt", attempt+1, "raw", truncate(raw, 200))
+		}
+	}
+	if !parsed {
 		return nil, fmt.Errorf("unusable answer")
 	}
 	posts := []socialPost{}

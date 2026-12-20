@@ -42,3 +42,25 @@ func TestWeeklyPostsOnDemandAndByEmail(t *testing.T) {
 		t.Fatal("students must not get the posts")
 	}
 }
+
+func TestWeeklyPostsRetryOnceOnABadAnswer(t *testing.T) {
+	e := newEnv(t)
+	owner, me := e.signup("owner@gmail.com")
+	e.makeAdmin(int(me["id"].(float64)))
+	good := `{"posts":[{"platform":"x","title":"Tip","text":"Never pay before you see www.cribby.space"}]}`
+
+	// A cut-off first answer, then a good one: the owner gets posts and never sees the failure.
+	e.ai.replies = []string{`{"posts":[{"platform":"x","title":"Ti`, good}
+	out := e.expect(200, "POST", "/admin/ai/weekly-posts", owner, nil).(obj)
+	if len(list(out["posts"])) != 1 || e.ai.calls != 2 {
+		t.Fatalf("got %v after %d calls", out, e.ai.calls)
+	}
+
+	// Two bad answers: one clear error, after exactly two tries.
+	e.ai.calls = 0
+	e.ai.replies = []string{"nope", "still nope"}
+	e.expect(502, "POST", "/admin/ai/weekly-posts", owner, nil)
+	if e.ai.calls != 2 {
+		t.Fatalf("expected 2 tries, got %d", e.ai.calls)
+	}
+}
