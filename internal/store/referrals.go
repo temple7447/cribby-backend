@@ -26,9 +26,9 @@ func ReferralCodeByCode(ctx context.Context, ex db.Executor, code string) (*mode
 
 // ListReferralCodes returns every code (ownerID 0) or one person's codes, best results first.
 func ListReferralCodes(ctx context.Context, ex db.Executor, ownerID int) ([]model.ReferralCode, error) {
-	q, args := referralSelect, []any{}
+	q, args := referralSelect+`WHERE c.personal = FALSE `, []any{}
 	if ownerID != 0 {
-		q, args = q+`WHERE c.owner_id = ? `, append(args, ownerID)
+		q, args = q+`AND c.owner_id = ? `, append(args, ownerID)
 	}
 	return queryList(ctx, ex, scanReferral, q+`ORDER BY c.created_at DESC, c.code`, args...)
 }

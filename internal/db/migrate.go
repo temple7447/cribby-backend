@@ -660,6 +660,11 @@ var goMigrations = []struct {
 			PRIMARY KEY (visitor, day))`,
 		`CREATE INDEX ix_visitor_days_day ON visitor_days (day, platform)`,
 	}},
+	// Invite a friend: every signed-in person gets a personal code; a friend who rents through it earns them a reward.
+	// Personal codes are kept apart from the group-leader codes an admin makes.
+	{"051_personal_referral_codes", []string{
+		`ALTER TABLE referral_codes ADD COLUMN personal BOOLEAN NOT NULL DEFAULT FALSE`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

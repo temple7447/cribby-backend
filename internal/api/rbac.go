@@ -170,6 +170,8 @@ var routePerms = map[string]perm{
 	"PUT /admin/marketing/targets": PermMarketingManage,
 
 	"GET /admin/user-listing-reward":              PermListings,
+	"GET /admin/friend-reward":                    PermListings,
+	"PUT /admin/friend-reward":                    PermListings,
 	"PUT /admin/user-listing-reward":              PermListings,
 	"GET /admin/user-listing-earnings":            PermMarketingManage,
 	"POST /admin/user-listing-earnings/{id}/paid": PermMarketingManage,
