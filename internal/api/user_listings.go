@@ -531,3 +531,46 @@ func listingCountry(chosen, fallback string) string {
 	}
 	return country.Normalize(fallback)
 }
+
+// adminAllListings: GET /admin/listings/all — every approved home, including ones hidden after a report,
+// which the public list leaves out (so staff can find and un-hide them).
+func (s *Server) adminAllListings(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	listings, err := store.SearchListings(r.Context(), s.DB.Executor, store.ListingSearch{IncludeHidden: true})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, listings)
+	return nil
+}
+
+// adminSetListingHidden: PATCH /admin/listings/{listing_id}/hidden — hide a home from students, or show it again.
+func (s *Server) adminSetListingHidden(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.currentAdmin(r); err != nil {
+		return err
+	}
+	id, err := pathInt(r, "listing_id")
+	if err != nil {
+		return err
+	}
+	var p struct {
+		Hidden bool `json:"hidden"`
+	}
+	if err := bindJSON(r, &p); err != nil {
+		return err
+	}
+	ctx, ex := r.Context(), s.DB.Executor
+	l, err := store.ListingByID(ctx, ex, id)
+	if err != nil {
+		return err
+	}
+	if l == nil {
+		return httpErr(http.StatusNotFound, "Listing not found")
+	}
+	if err := store.SetListingHidden(ctx, ex, id, p.Hidden); err != nil {
+		return err
+	}
+	return s.respondListing(w, r, id)
+}

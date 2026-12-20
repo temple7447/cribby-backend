@@ -257,6 +257,8 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/admin/landlord-verifications", s.h(s.adminLandlordVerifications))
 	m.Handle("PATCH "+p+"/admin/landlord-verifications/{user_id}", s.h(s.adminDecideLandlordVerification))
 	m.Handle("GET "+p+"/admin/listings", s.h(s.adminListListings))
+	m.Handle("GET "+p+"/admin/listings/all", s.h(s.adminAllListings))
+	m.Handle("PATCH "+p+"/admin/listings/{listing_id}/hidden", s.h(s.adminSetListingHidden))
 	m.Handle("PATCH "+p+"/admin/listings/{listing_id}/review", s.h(s.adminReviewListing))
 	m.Handle("POST "+p+"/listings/{listing_id}/photos", s.h(s.uploadListingPhoto))
 	m.Handle("DELETE "+p+"/listings/{listing_id}/photos/{photo_id}", s.h(s.deleteListingPhoto))

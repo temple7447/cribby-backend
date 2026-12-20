@@ -41,12 +41,16 @@ type ListingSearch struct {
 	Water                string   // tap | borehole | well | running (tap or borehole)
 	Power                string   // always | most (always, or most of the day)
 	Country              string   // ISO code; empty = every country
+	IncludeHidden        bool     // staff view: homes hidden after a report are listed too
 }
 
 // SearchListings is the public search: only approved, unhidden listings.
 func SearchListings(ctx context.Context, ex db.Executor, f ListingSearch) ([]*model.Listing, error) {
 	where := []string{"is_hidden = ?", "status = ?"}
 	args := []any{false, model.ListingApproved}
+	if f.IncludeHidden {
+		where, args = []string{"status = ?"}, []any{model.ListingApproved}
+	}
 	if f.MaxPrice != nil {
 		where, args = append(where, "price_per <= ?"), append(args, *f.MaxPrice)
 	}

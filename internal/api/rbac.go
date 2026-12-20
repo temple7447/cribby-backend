@@ -170,6 +170,8 @@ var routePerms = map[string]perm{
 	"POST /admin/user-listing-earnings/{id}/paid": PermMarketingManage,
 
 	"GET /admin/listings":                       PermListings,
+	"GET /admin/listings/all":                   PermListings,
+	"PATCH /admin/listings/{listing_id}/hidden": PermListings,
 	"PATCH /admin/listings/{listing_id}/review": PermListings,
 	"PUT /admin/listings/{listing_id}/boost":    PermListings,
 	"GET /bookings/pending":                     PermListings,

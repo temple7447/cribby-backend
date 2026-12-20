@@ -73,11 +73,11 @@ func MarketingSummary(ctx context.Context, ex db.Executor, now time.Time) (Marke
 // DefaultMarketingTargets are the starting targets for the first 30 days on one campus.
 // The admin can override them from the marketing dashboard.
 var DefaultMarketingTargets = map[string]int{
-	"homes":           20,  // real homes near the campus
-	"signups":         200, // students signed up
-	"booking_requests": 30, // booking requests
-	"rentals":          5,  // rentals confirmed
-	"ambassadors":      5,  // ambassadors bringing people in
+	"homes":            20,  // real homes near the campus
+	"signups":          200, // students signed up
+	"booking_requests": 30,  // booking requests
+	"rentals":          5,   // rentals confirmed
+	"ambassadors":      5,   // ambassadors bringing people in
 }
 
 // MarketingTarget is one admin-set target: name -> number to hit.
