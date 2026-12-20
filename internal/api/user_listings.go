@@ -379,9 +379,15 @@ func (s *Server) adminReviewListing(w http.ResponseWriter, r *http.Request) erro
 	}
 	if l.OwnerID != nil {
 		if status == model.ListingApproved {
-			s.notify("", *l.OwnerID, "Your home is live 🎉", l.Title+" was approved and students can now see it.", fmt.Sprintf("/listing/%d", id))
-			// Pay the poster for getting a real home into the system (separate from the Cribby Agent program).
-			s.creditUserListingReward(ctx, id, *l.OwnerID, l.Title)
+			msg := l.Title + " was approved and students can now see it."
+			if amt, err := store.GetUserListingReward(ctx, ex); err == nil && amt > 0 && !l.Verified {
+				msg += " Once someone from Cribby has visited and verified it, you earn your reward."
+			}
+			s.notify("", *l.OwnerID, "Your home is live 🎉", msg, fmt.Sprintf("/listing/%d", id))
+			// The poster's reward is paid when the home is verified in person (see setListingVerified), not on approval.
+			if l.Verified {
+				s.creditUserListingReward(ctx, id, *l.OwnerID, l.Title)
+			}
 		} else {
 			s.notify("", *l.OwnerID, "Your home needs changes", note, "/my-listings")
 		}
@@ -487,6 +493,11 @@ func (s *Server) setListingVerified(w http.ResponseWriter, r *http.Request) erro
 	if p.Verified && !l.Verified { // count it for the verifier's track record (admins aren't tracked)
 		if err := store.CreditVerifier(ctx, ex, user.ID, l.ID); err != nil {
 			s.log.Warn("could not credit verifier", "err", err)
+		}
+		// Pay the poster for a home that was checked in person. Once per home, and only for a live one, so
+		// a home can't earn its poster money before an admin has approved it.
+		if l.OwnerID != nil && l.Status == model.ListingApproved {
+			s.creditUserListingReward(ctx, id, *l.OwnerID, l.Title)
 		}
 	}
 	return s.respondListing(w, r, id)

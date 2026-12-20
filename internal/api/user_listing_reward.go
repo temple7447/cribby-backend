@@ -98,7 +98,8 @@ func (s *Server) adminPayUserEarning(w http.ResponseWriter, r *http.Request) err
 	return nil
 }
 
-// creditUserListingReward pays the poster when their listing is confirmed by Cribby. Called from adminReviewListing.
+// creditUserListingReward pays the poster once their home has been verified in person (and is live). It is
+// called when a home becomes Verified, or on approval if it already is. AddUserEarning makes it once per home.
 func (s *Server) creditUserListingReward(ctx context.Context, listingID, ownerID int, title string) {
 	ex := s.DB.Executor
 	amount, err := store.GetUserListingReward(ctx, ex)
@@ -111,5 +112,5 @@ func (s *Server) creditUserListingReward(ctx context.Context, listingID, ownerID
 	if err != nil || !added {
 		return
 	}
-	s.notify("", ownerID, fmt.Sprintf("You earned %s 🎉", country.Money(c.Code, amount)), "Cribby confirmed your home and paid you.", fmt.Sprintf("/listing/%d", listingID))
+	s.notify("", ownerID, fmt.Sprintf("You earned %s 🎉", country.Money(c.Code, amount)), "Your home was visited and verified, so your reward is on its way.", fmt.Sprintf("/listing/%d", listingID))
 }
