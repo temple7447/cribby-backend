@@ -47,6 +47,8 @@ type Client struct {
 	// TotalTimeout bounds the whole Chat call across every model. Hosting proxies drop requests that run
 	// past about 100 seconds, and the browser then sees no answer at all, so stay well under that.
 	TotalTimeout time.Duration
+	// HedgeAfter starts the next model alongside one that hasn't answered yet; 0 turns that off.
+	HedgeAfter time.Duration
 
 	mu    sync.Mutex
 	until map[string]time.Time // model -> don't try it first until then (it just failed)
@@ -63,6 +65,7 @@ func New(apiKey, model string, reasoning bool) *Client {
 		// backup still has room inside the total.
 		AttemptTimeout: 55 * time.Second,
 		TotalTimeout:   85 * time.Second,
+		HedgeAfter:     25 * time.Second,
 	}
 }
 
@@ -106,30 +109,72 @@ func (c *Client) Chat(ctx context.Context, msgs []Message) (string, error) {
 	order := c.order()
 	var lastErr error
 	allBadRequest := true
-	for i, model := range order {
+
+	// Models run one after another, but when the current one is slow (HedgeAfter) the next one starts
+	// alongside it and the first good answer wins. A slow free model then no longer eats the whole wait.
+	type result struct {
+		idx   int
+		reply string
+		err   error
+	}
+	results := make(chan result, len(order))
+	var cancels []context.CancelFunc
+	defer func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
+	}()
+	launch := func(i int) {
 		attemptCtx, cancel := ctx, context.CancelFunc(func() {})
 		if i < len(order)-1 && c.AttemptTimeout > 0 {
 			attemptCtx, cancel = context.WithTimeout(ctx, c.AttemptTimeout)
 		}
-		reply, err := c.chatOnce(attemptCtx, model, msgs)
-		cancel()
-		if err == nil {
-			if i > 0 && c.Log != nil {
-				c.Log.Warn("ai backup model answered", "model", model, "after", order[:i])
+		cancels = append(cancels, cancel)
+		go func() {
+			reply, err := c.chatOnce(attemptCtx, order[i], msgs)
+			results <- result{i, reply, err}
+		}()
+	}
+	next, running := 1, 1
+	launch(0)
+	for running > 0 {
+		var hedge <-chan time.Time
+		if c.HedgeAfter > 0 && next < len(order) {
+			hedge = time.After(c.HedgeAfter)
+		}
+		select {
+		case <-hedge:
+			if c.Log != nil {
+				c.Log.Warn("ai model is slow, asking the next one too", "model", order[next-1], "next", order[next])
 			}
-			return reply, nil
-		}
-		lastErr = err
-		if ctx.Err() != nil { // the caller gave up or ran out of time: more attempts can't help
-			return "", err
-		}
-		var apiErr *APIError
-		if !(errors.As(err, &apiErr) && apiErr.Status == http.StatusBadRequest) {
-			allBadRequest = false
-		}
-		c.markFailed(model, err)
-		if c.Log != nil && i < len(order)-1 {
-			c.Log.Warn("ai model failed, trying the next one", "model", model, "err", err)
+			launch(next)
+			next++
+			running++
+		case r := <-results:
+			running--
+			if r.err == nil {
+				if r.idx > 0 && c.Log != nil {
+					c.Log.Warn("ai backup model answered", "model", order[r.idx], "after", order[:r.idx])
+				}
+				return r.reply, nil
+			}
+			lastErr = r.err
+			if ctx.Err() != nil { // the caller gave up or ran out of time: more attempts can't help
+				return "", r.err
+			}
+			var apiErr *APIError
+			if !(errors.As(r.err, &apiErr) && apiErr.Status == http.StatusBadRequest) {
+				allBadRequest = false
+			}
+			c.markFailed(order[r.idx], r.err)
+			if c.Log != nil && next < len(order) {
+				c.Log.Warn("ai model failed, trying the next one", "model", order[r.idx], "err", r.err)
+			}
+			if next < len(order) {
+				launch(next)
+				next++
+				running++
+			}
 		}
 	}
 	// If every model refused the text itself (HTTP 400), keep that signal: the caller treats it specially.

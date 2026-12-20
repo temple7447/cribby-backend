@@ -192,3 +192,19 @@ func TestWithoutABackupBehaviourIsUnchanged(t *testing.T) {
 		t.Fatalf("no key: %v", err)
 	}
 }
+
+func TestASlowModelDoesNotHoldUpTheBackup(t *testing.T) {
+	f := newFakeRouter(map[string]string{"main": "hang", "backup": "ok:from backup"})
+	defer f.srv.Close()
+	c := clientFor(f, "main", "backup")
+	c.AttemptTimeout = 3 * time.Second // the main model would be waited on for 3s without hedging
+	c.HedgeAfter = 100 * time.Millisecond
+	start := time.Now()
+	got, err := c.Chat(context.Background(), hi)
+	if err != nil || got != "from backup" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if time.Since(start) > time.Second {
+		t.Fatalf("the backup should have answered long before the main model's timeout: %v", time.Since(start))
+	}
+}
