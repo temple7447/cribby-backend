@@ -650,6 +650,16 @@ var goMigrations = []struct {
 	{"049_listing_rent_period", []string{
 		`ALTER TABLE listings ADD COLUMN rent_period VARCHAR(10) NOT NULL DEFAULT 'month'`,
 	}},
+	// Visitors: a random id each phone or browser makes for itself. No name, email or IP is kept.
+	{"050_visitors", []string{
+		`CREATE TABLE visitors (
+			visitor VARCHAR(64) PRIMARY KEY, platform VARCHAR(8) NOT NULL, first_day VARCHAR(10) NOT NULL,
+			last_day VARCHAR(10) NOT NULL, signed_in BOOLEAN NOT NULL DEFAULT FALSE, country VARCHAR(2) NOT NULL DEFAULT '')`,
+		`CREATE TABLE visitor_days (
+			visitor VARCHAR(64) NOT NULL, day VARCHAR(10) NOT NULL, platform VARCHAR(8) NOT NULL,
+			PRIMARY KEY (visitor, day))`,
+		`CREATE INDEX ix_visitor_days_day ON visitor_days (day, platform)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

@@ -275,6 +275,8 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/admin/ai/campaigns", s.h(s.adminCampaigns))
 	m.Handle("POST "+p+"/admin/ai/campaign-posts", s.h(s.adminCampaignPosts))
 	m.Handle("GET "+p+"/earn-info", s.h(s.earnInfo))
+	m.Handle("POST "+p+"/visit", s.h(s.visit))
+	m.Handle("GET "+p+"/admin/marketing/visitors", s.h(s.adminVisitors))
 	m.Handle("POST "+p+"/admin/ai/image-prompt", s.h(s.adminImagePrompt))
 
 	// admin AI (advisory only)
