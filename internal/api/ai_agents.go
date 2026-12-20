@@ -178,7 +178,7 @@ func (s *Server) adminWeeklyPosts(w http.ResponseWriter, r *http.Request) error 
 }
 
 // WithImages sets the picture drawer (Eden AI).
-func (s *Server) WithImages(c *ai.ImageClient) *Server {
+func (s *Server) WithImages(c *ai.ImageSet) *Server {
 	s.images = c
 	return s
 }

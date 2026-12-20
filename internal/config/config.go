@@ -57,6 +57,9 @@ type Settings struct {
 	// Eden AI draws the marketing images (server-side only). The model is an Eden id.
 	EdenAIAPIKey     string
 	EdenAIImageModel string
+	// AIML API is the backup picture drawer, used when Eden AI fails.
+	AIMLAPIKey        string
+	AIMLAPIImageModel string
 
 	// Paystack takes card payments for marketplace orders. Empty keeps buying switched off.
 	PaystackSecretKey string
@@ -120,6 +123,8 @@ func Load() *Settings {
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),
 		EdenAIAPIKey:            str("EDENAI_API_KEY", ""),
 		EdenAIImageModel:        str("EDENAI_IMAGE_MODEL", "image/generation/ovhcloud/stable-diffusion-xl-base-v10"),
+		AIMLAPIKey:              str("AIMLAPI_KEY", ""),
+		AIMLAPIImageModel:       str("AIMLAPI_IMAGE_MODEL", "flux/schnell"),
 
 		PaystackSecretKey:    str("PAYSTACK_SECRET_KEY", ""),
 		PlatformFeePercent:   integer("PLATFORM_FEE_PERCENT", 5),

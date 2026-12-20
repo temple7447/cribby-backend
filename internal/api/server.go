@@ -32,7 +32,7 @@ type Server struct {
 	maps   *google.Client
 	// assistant is the OpenRouter-backed Cribby AI; chats rate-limits it per user.
 	assistant  *ai.Client
-	images     *ai.ImageClient   // draws marketing pictures; nil or unconfigured = the button explains it is off
+	images     *ai.ImageSet      // draws marketing pictures; nil or unconfigured = the button explains it is off
 	imageLimit *chatLimiter      // pictures per admin per hour: each one uses Eden credit
 	push       push.Sender       // phone notifications; nil turns them off
 	pay        payments.Provider // card payments for marketplace orders; off when no key is set

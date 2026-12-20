@@ -72,7 +72,9 @@ func main() {
 		storage.NewCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret),
 		google.New(cfg.GoogleMapsAPIKey),
 		withAILog(ai.New(cfg.OpenRouterAPIKey, cfg.OpenRouterModel, cfg.OpenRouterReasoning).WithFallback(strings.Split(cfg.OpenRouterFallbackModel, ",")...), log),
-		log).WithImages(ai.NewImages(cfg.EdenAIAPIKey, cfg.EdenAIImageModel))
+		log).WithImages(withImageLog(ai.NewImageSet(
+		ai.NewImages(cfg.EdenAIAPIKey, cfg.EdenAIImageModel),
+		ai.NewAIMLImages(cfg.AIMLAPIKey, cfg.AIMLAPIImageModel)), log))
 
 	httpSrv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -104,6 +106,12 @@ func main() {
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		log.Error("shutdown", "err", err)
 	}
+}
+
+// withImageLog lets the picture drawer say when a backup provider had to draw.
+func withImageLog(s *ai.ImageSet, log *slog.Logger) *ai.ImageSet {
+	s.Log = log
+	return s
 }
 
 // withAILog lets the assistant say when a backup model had to answer.
