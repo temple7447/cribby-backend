@@ -175,9 +175,10 @@ type AgentSettings struct {
 	HomeBonus     int    `json:"home_bonus"`
 	LandlordBonus int    `json:"landlord_bonus"`
 	ReferralBonus int    `json:"referral_bonus"`
+	VisitFee      int    `json:"visit_fee"` // per home an area agent visits and marks Verified
 }
 
-var DefaultAgentSettings = AgentSettings{BookingReward: 4000, HomeBonus: 750, LandlordBonus: 2000, ReferralBonus: 2000}
+var DefaultAgentSettings = AgentSettings{BookingReward: 4000, HomeBonus: 750, LandlordBonus: 2000, ReferralBonus: 2000, VisitFee: 500}
 
 // settingKey is how a reward is stored: Nigeria keeps the original plain names, others are "GH:booking_reward".
 func settingKey(code, name string) string {
@@ -226,6 +227,8 @@ func GetAgentSettings(ctx context.Context, ex db.Executor, code string) (AgentSe
 			s.LandlordBonus = amount
 		case "referral_bonus":
 			s.ReferralBonus = amount
+		case "visit_fee":
+			s.VisitFee = amount
 		}
 	}
 	s.Open = s.BookingReward > 0
@@ -234,7 +237,7 @@ func GetAgentSettings(ctx context.Context, ex db.Executor, code string) (AgentSe
 
 func SaveAgentSettings(ctx context.Context, ex db.Executor, code string, s AgentSettings) error {
 	code = country.Normalize(code)
-	for n, v := range map[string]int{"booking_reward": s.BookingReward, "home_bonus": s.HomeBonus, "landlord_bonus": s.LandlordBonus, "referral_bonus": s.ReferralBonus} {
+	for n, v := range map[string]int{"booking_reward": s.BookingReward, "home_bonus": s.HomeBonus, "landlord_bonus": s.LandlordBonus, "referral_bonus": s.ReferralBonus, "visit_fee": s.VisitFee} {
 		name := settingKey(code, n)
 		if _, err := ex.Exec(ctx, `DELETE FROM agent_settings WHERE name = ?`, name); err != nil {
 			return err
@@ -251,7 +254,7 @@ type AgentEarning struct {
 	ID        int      `json:"id"`
 	AgentID   int      `json:"agent_id"`
 	AgentName string   `json:"agent_name"`
-	Kind      string   `json:"kind"` // booking, home, landlord, referral
+	Kind      string   `json:"kind"` // booking, home, landlord, referral, visit
 	RefID     int      `json:"ref_id"`
 	Amount    int      `json:"amount"`
 	Currency  string   `json:"currency"` // ISO 4217
@@ -324,4 +327,12 @@ func HomesDueBonus(ctx context.Context, ex db.Executor, now time.Time) ([][2]int
 		out = append(out, [2]int{l, o})
 	}
 	return out, rows.Err()
+}
+
+// VisitFeesSince counts the visit fees an agent has earned since the given time (the daily cap).
+func VisitFeesSince(ctx context.Context, ex db.Executor, agentID int, since time.Time) (int, error) {
+	var n int
+	err := ex.QueryRow(ctx, `SELECT COUNT(*) FROM agent_earnings WHERE agent_id = ? AND kind = 'visit' AND created_at >= ?`,
+		agentID, db.Time{Time: since}).Scan(&n)
+	return n, err
 }

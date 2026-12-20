@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"campus-backend/internal/country"
+	"campus-backend/internal/model"
 	"campus-backend/internal/store"
 )
 
@@ -365,7 +366,7 @@ func (s *Server) adminSaveAgentSettings(w http.ResponseWriter, r *http.Request) 
 	if code != "" && !country.Valid(code) {
 		return httpErr(422, "Choose a country from the list")
 	}
-	for _, v := range []int{b.BookingReward, b.HomeBonus, b.LandlordBonus, b.ReferralBonus} {
+	for _, v := range []int{b.BookingReward, b.HomeBonus, b.LandlordBonus, b.ReferralBonus, b.VisitFee} {
 		if v < 0 || v > 100_000_000 {
 			return httpErr(422, "Amounts must be between 0 and 100,000,000")
 		}
@@ -467,5 +468,38 @@ func (s *Server) RunAgentRewards(ctx context.Context) {
 			s.SweepAgentHomeBonuses(ctx, time.Now().UTC())
 			s.SweepPosterFallbackRewards(ctx, time.Now().UTC())
 		}
+	}
+}
+
+// maxVisitFeesPerDay keeps one agent from claiming a pile of visits in a day.
+const maxVisitFeesPerDay = 10
+
+// rewardAgentVisit pays the visit fee when an active agent marks a home Verified in the school area they
+// cover, after saving the visit checklist with the landlord's permission. Once per home, up to a daily cap.
+func (s *Server) rewardAgentVisit(ctx context.Context, agentID int, l *model.Listing) {
+	ex := s.DB.Executor
+	a, err := store.AgentByUser(ctx, ex, agentID)
+	if err != nil || a == nil || a.Status != "active" {
+		return
+	}
+	if l.OwnerID != nil && *l.OwnerID == agentID {
+		return
+	}
+	set, err := store.GetAgentSettings(ctx, ex, a.Country)
+	if err != nil || set.VisitFee <= 0 {
+		return
+	}
+	if covers, err := store.AgentCoversHome(ctx, ex, agentID, l); err != nil || !covers {
+		return
+	}
+	if c, err := store.ChecklistFor(ctx, ex, l.ID); err != nil || c == nil || !c.Permission {
+		return
+	}
+	now := time.Now().UTC()
+	if n, err := store.VisitFeesSince(ctx, ex, agentID, now.Add(-24*time.Hour)); err != nil || n >= maxVisitFeesPerDay {
+		return
+	}
+	if ok, _ := store.AddEarning(ctx, ex, agentID, "visit", l.ID, set.VisitFee, set.Currency, fmt.Sprintf("Visited home #%d", l.ID)); ok {
+		s.notify("", agentID, fmt.Sprintf("You earned %s", country.Money(set.Country, set.VisitFee)), "Thanks for visiting and verifying a home.", "/(tabs)/profile")
 	}
 }

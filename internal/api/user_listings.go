@@ -499,6 +499,8 @@ func (s *Server) setListingVerified(w http.ResponseWriter, r *http.Request) erro
 		if l.OwnerID != nil && l.Status == model.ListingApproved {
 			s.creditUserListingReward(ctx, id, *l.OwnerID, l.Title)
 		}
+		// And pay the agent who made the visit (only if they are the area's agent; see rewardAgentVisit).
+		s.rewardAgentVisit(ctx, user.ID, l)
 	}
 	return s.respondListing(w, r, id)
 }

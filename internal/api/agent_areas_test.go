@@ -85,3 +85,59 @@ func TestAgentsCoverSchoolAreasAndVisitHomes(t *testing.T) {
 		t.Fatal("a verified home leaves the to-visit list")
 	}
 }
+
+func TestAreaAgentEarnsAVisitFeeOncePerVerifiedHome(t *testing.T) {
+	e := newEnv(t)
+	owner, _ := e.staffAs("owner@gmail.com", "owner")
+	e.exec(`INSERT INTO schools (name, type, state, town, funding, latitude, longitude, confidence, source, country) VALUES
+		('Fee University','university','Edo','Benin','federal',6.5180,3.3910,'high','test','NG')`)
+	school := e.count(`SELECT id FROM schools WHERE name = 'Fee University'`)
+	agent, aid := activeAgent(e, owner, "agent@gmail.com")
+	e.expect(200, "PUT", path("/admin/agents/%d/areas", aid), owner, obj{"school_ids": []int{school}})
+	poster, _ := e.signup("poster@gmail.com")
+	home := func(title string) int {
+		lid := id(e.expect(201, "POST", "/listings", poster, apartment(title)).(obj))
+		e.exec(`UPDATE listings SET latitude = 6.52, longitude = 3.40 WHERE id = ?`, lid)
+		e.expect(200, "PATCH", path("/admin/listings/%d/review", lid), owner, obj{"decision": "approve"})
+		return lid
+	}
+	fee := func() (n, amount int) {
+		return e.count(`SELECT COUNT(*) FROM agent_earnings WHERE agent_id = ? AND kind = 'visit'`, aid),
+			e.count(`SELECT COALESCE(SUM(amount), 0) FROM agent_earnings WHERE agent_id = ? AND kind = 'visit'`, aid)
+	}
+	check := obj{"condition": "good", "water": "tap", "power": "always", "permission": true}
+
+	// Verifying without a saved checklist (and the landlord's permission) earns nothing.
+	bare := home("Bare room")
+	e.expect(200, "PATCH", path("/listings/%d/verified", bare), agent, obj{"verified": true})
+	if n, _ := fee(); n != 0 {
+		t.Fatalf("no checklist, no fee: got %d", n)
+	}
+
+	visited := home("Visited room")
+	e.expect(200, "PUT", path("/listings/%d/checklist", visited), agent, check)
+	e.expect(200, "PATCH", path("/listings/%d/verified", visited), agent, obj{"verified": true})
+	if n, amount := fee(); n != 1 || amount != 500 {
+		t.Fatalf("one visit should earn the default fee once: %d rows, %d", n, amount)
+	}
+	// Un-verify and verify again: still one fee for the home.
+	e.expect(200, "PATCH", path("/listings/%d/verified", visited), agent, obj{"verified": false})
+	e.expect(200, "PATCH", path("/listings/%d/verified", visited), agent, obj{"verified": true})
+	if n, _ := fee(); n != 1 {
+		t.Fatalf("a home pays its visit fee once, got %d", n)
+	}
+
+	// The amount is editable, and staff verifying a home earns no agent fee.
+	e.expect(200, "PUT", "/admin/agent-settings", owner, obj{"booking_reward": 4000, "home_bonus": 750, "landlord_bonus": 2000, "referral_bonus": 2000, "visit_fee": 800})
+	second := home("Second room")
+	e.expect(200, "PUT", path("/listings/%d/checklist", second), agent, check)
+	e.expect(200, "PATCH", path("/listings/%d/verified", second), agent, obj{"verified": true})
+	if n, amount := fee(); n != 2 || amount != 1300 {
+		t.Fatalf("the new fee applies to new visits: %d rows, %d", n, amount)
+	}
+	staffHome := home("Staff room")
+	e.expect(200, "PATCH", path("/listings/%d/verified", staffHome), owner, obj{"verified": true})
+	if n, _ := fee(); n != 2 {
+		t.Fatalf("staff verifying pays no agent fee, got %d", n)
+	}
+}
