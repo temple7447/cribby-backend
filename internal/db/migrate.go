@@ -633,6 +633,14 @@ var goMigrations = []struct {
 		`CREATE UNIQUE INDEX uq_payslips_run_user ON payslips (run_id, user_id)`,
 		`CREATE INDEX ix_payslips_user ON payslips (user_id)`,
 	}},
+	// Agent areas: the schools an agent covers. A home belongs to the nearest school, so the agent for that
+	// school is the one who visits it.
+	{"047_agent_areas", []string{
+		`CREATE TABLE agent_areas (
+			agent_id INTEGER NOT NULL, school_id INTEGER NOT NULL, created_at {TS} NOT NULL,
+			PRIMARY KEY (agent_id, school_id))`,
+		`CREATE INDEX ix_agent_areas_school ON agent_areas (school_id)`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.

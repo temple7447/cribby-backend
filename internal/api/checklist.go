@@ -63,7 +63,7 @@ func (s *Server) putChecklist(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	l, err := s.listingForOwner(r, user)
+	l, err := s.listingForOwnerOrAreaAgent(r, user)
 	if err != nil {
 		return err
 	}

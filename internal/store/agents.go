@@ -28,6 +28,7 @@ type Agent struct {
 	StaffNote    string   `json:"staff_note"`
 	CreatedAt    db.Time  `json:"created_at"`
 	DecidedAt    *db.Time `json:"decided_at"`
+	Areas []AreaRef `json:"areas"` // the schools this agent covers (filled in by the admin list)
 	// Filled in by AgentStats.
 	Homes     int `json:"homes"`
 	LiveHomes int `json:"live_homes"`

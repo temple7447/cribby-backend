@@ -173,9 +173,17 @@ func (s *Server) adminAgents(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	areas, err := store.AgentAreas(ctx, ex)
+	if err != nil {
+		return err
+	}
 	for i := range list {
 		if err := store.AgentStats(ctx, ex, &list[i]); err != nil {
 			return err
+		}
+		list[i].Areas = areas[list[i].UserID]
+		if list[i].Areas == nil {
+			list[i].Areas = []store.AreaRef{}
 		}
 	}
 	if list == nil {

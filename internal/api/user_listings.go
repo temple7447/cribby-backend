@@ -449,11 +449,6 @@ func (s *Server) setListingVerified(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	if ok, err := s.canVerify(r, user); err != nil {
-		return err
-	} else if !ok {
-		return httpErr(http.StatusForbidden, "Only verifiers can do this")
-	}
 	id, err := pathInt(r, "listing_id")
 	if err != nil {
 		return err
@@ -471,6 +466,17 @@ func (s *Server) setListingVerified(w http.ResponseWriter, r *http.Request) erro
 	}
 	if l == nil {
 		return httpErr(http.StatusNotFound, "Listing not found")
+	}
+	// Staff and verifiers can check any home; an active agent can check homes in the school areas they cover.
+	ok, err := s.canVerify(r, user)
+	if err == nil && !ok {
+		ok, err = store.AgentCoversHome(ctx, ex, user.ID, l)
+	}
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return httpErr(http.StatusForbidden, "Only verifiers, or the agent for this home's area, can do this")
 	}
 	if l.OwnerID != nil && *l.OwnerID == user.ID {
 		return httpErr(http.StatusForbidden, "You can't verify your own listing")
@@ -573,4 +579,30 @@ func (s *Server) adminSetListingHidden(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	return s.respondListing(w, r, id)
+}
+
+// listingForOwnerOrAreaAgent is listingForOwner, and also lets an active agent who covers the home's school
+// area fill in its visit checklist (they are the person who went there).
+func (s *Server) listingForOwnerOrAreaAgent(r *http.Request, user *model.User) (*model.Listing, error) {
+	id, err := pathInt(r, "listing_id")
+	if err != nil {
+		return nil, err
+	}
+	ctx, ex := r.Context(), s.DB.Executor
+	l, err := store.ListingByID(ctx, ex, id)
+	if err != nil {
+		return nil, err
+	}
+	if l == nil {
+		return nil, httpErr(http.StatusNotFound, "Listing not found")
+	}
+	if ownsListing(user, l) == nil {
+		return l, nil
+	}
+	if covers, err := store.AgentCoversHome(ctx, ex, user.ID, l); err != nil {
+		return nil, err
+	} else if covers {
+		return l, nil
+	}
+	return nil, httpErr(http.StatusForbidden, "You can only change your own listings")
 }
