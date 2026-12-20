@@ -1,6 +1,10 @@
 package api_test
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+)
 
 func TestPosterIsPaidWhenTheirHomeIsVerifiedNotWhenApproved(t *testing.T) {
 	e := newEnv(t)
@@ -32,5 +36,40 @@ func TestPosterIsPaidWhenTheirHomeIsVerifiedNotWhenApproved(t *testing.T) {
 	e.expect(200, "PATCH", path("/listings/%d/verified", lid), agent, obj{"verified": true})
 	if owed() != 1 {
 		t.Fatalf("a home pays its poster only once, got %d", owed())
+	}
+}
+
+func TestPosterFallbackRewardAfterThirtyQuietDays(t *testing.T) {
+	e := newEnv(t)
+	owner, _ := e.staffAs("owner@gmail.com", "owner")
+	e.expect(200, "PUT", "/admin/user-listing-reward", owner, obj{"amount": 1000})
+	poster, pu := e.signup("poster@gmail.com")
+	reporter, _ := e.signup("reporter@gmail.com")
+	post := func(title string) int {
+		lid := id(e.expect(201, "POST", "/listings", poster, apartment(title)).(obj))
+		e.expect(200, "PATCH", path("/admin/listings/%d/review", lid), owner, obj{"decision": "approve"})
+		return lid
+	}
+	quiet, young, reported := post("Quiet room"), post("Young room"), post("Reported room")
+	e.expect(201, "POST", "/reports", reporter, obj{"target_type": "listing", "target_id": reported, "reason": "fake"})
+	old := "2000-01-01 00:00:00"
+	e.exec(`UPDATE listings SET approved_at = ? WHERE id IN (?, ?)`, old, quiet, reported)
+	e.exec(`UPDATE listings SET approved_at = ? WHERE id = ?`, time.Now().AddDate(0, 0, -10).UTC().Format("2006-01-02 15:04:05"), young)
+
+	earned := func(listing int) int {
+		return e.count(`SELECT COUNT(*) FROM user_earnings WHERE user_id = ? AND ref_id = ?`, id(pu), listing)
+	}
+	e.api.SweepPosterFallbackRewards(context.Background(), time.Now().UTC())
+	if earned(quiet) != 1 {
+		t.Fatal("a home live and unreported for 30 days should pay its poster")
+	}
+	if earned(young) != 0 || earned(reported) != 0 {
+		t.Fatal("a young home, or one with an open report, must not be paid")
+	}
+	// Sweeping again, and verifying later, never pays the same home twice.
+	e.api.SweepPosterFallbackRewards(context.Background(), time.Now().UTC())
+	e.expect(200, "PATCH", path("/listings/%d/verified", quiet), owner, obj{"verified": true})
+	if earned(quiet) != 1 {
+		t.Fatalf("paid %d times", earned(quiet))
 	}
 }

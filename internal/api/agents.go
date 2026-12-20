@@ -465,6 +465,7 @@ func (s *Server) RunAgentRewards(ctx context.Context) {
 			return
 		case <-t.C:
 			s.SweepAgentHomeBonuses(ctx, time.Now().UTC())
+			s.SweepPosterFallbackRewards(ctx, time.Now().UTC())
 		}
 	}
 }

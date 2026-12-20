@@ -14,21 +14,21 @@ import (
 
 // Agent is a Cribby Agent application or membership.
 type Agent struct {
-	UserID       int      `json:"user_id"`
-	Name         string   `json:"name"`
-	Email        string   `json:"email"`
-	Status       string   `json:"status"` // pending, active, suspended, rejected, removed
-	School       string   `json:"school"`
-	Phone        string   `json:"phone"`
-	Area         string   `json:"area"`
-	Why          string   `json:"why"`
-	ReferralCode string   `json:"referral_code"`
-	Rank         string   `json:"rank"`
-	Country      string   `json:"country"` // the agent's country (rewards are paid in its currency)
-	StaffNote    string   `json:"staff_note"`
-	CreatedAt    db.Time  `json:"created_at"`
-	DecidedAt    *db.Time `json:"decided_at"`
-	Areas []AreaRef `json:"areas"` // the schools this agent covers (filled in by the admin list)
+	UserID       int       `json:"user_id"`
+	Name         string    `json:"name"`
+	Email        string    `json:"email"`
+	Status       string    `json:"status"` // pending, active, suspended, rejected, removed
+	School       string    `json:"school"`
+	Phone        string    `json:"phone"`
+	Area         string    `json:"area"`
+	Why          string    `json:"why"`
+	ReferralCode string    `json:"referral_code"`
+	Rank         string    `json:"rank"`
+	Country      string    `json:"country"` // the agent's country (rewards are paid in its currency)
+	StaffNote    string    `json:"staff_note"`
+	CreatedAt    db.Time   `json:"created_at"`
+	DecidedAt    *db.Time  `json:"decided_at"`
+	Areas        []AreaRef `json:"areas"` // the schools this agent covers (filled in by the admin list)
 	// Filled in by AgentStats.
 	Homes     int `json:"homes"`
 	LiveHomes int `json:"live_homes"`

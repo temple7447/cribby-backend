@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"campus-backend/internal/country"
 	"campus-backend/internal/store"
@@ -112,5 +113,27 @@ func (s *Server) creditUserListingReward(ctx context.Context, listingID, ownerID
 	if err != nil || !added {
 		return
 	}
-	s.notify("", ownerID, fmt.Sprintf("You earned %s 🎉", country.Money(c.Code, amount)), "Your home was visited and verified, so your reward is on its way.", fmt.Sprintf("/listing/%d", listingID))
+	s.notify("", ownerID, fmt.Sprintf("You earned %s 🎉", country.Money(c.Code, amount)), "Your home was confirmed, so your reward is on its way.", fmt.Sprintf("/listing/%d", listingID))
+}
+
+// SweepPosterFallbackRewards pays posters whose approved home has stayed live and unreported for 30 days even
+// though nobody has verified it yet (for example no agent covers that school). A home that is later verified
+// can't pay twice, because the reward is recorded once per home.
+func (s *Server) SweepPosterFallbackRewards(ctx context.Context, now time.Time) {
+	ex := s.DB.Executor
+	if amount, err := store.GetUserListingReward(ctx, ex); err != nil || amount <= 0 {
+		return
+	}
+	due, err := store.HomesDueFallbackReward(ctx, ex, now)
+	if err != nil {
+		s.log.Warn("poster fallback rewards failed", "err", err)
+		return
+	}
+	for _, d := range due {
+		l, err := store.ListingByID(ctx, ex, d[0])
+		if err != nil || l == nil {
+			continue
+		}
+		s.creditUserListingReward(ctx, d[0], d[1], l.Title)
+	}
 }

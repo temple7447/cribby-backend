@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode"
 
 	"campus-backend/internal/country"
@@ -157,22 +158,41 @@ func CreateListing(ctx context.Context, ex db.Executor, l *model.Listing) (*mode
 	if err != nil {
 		return nil, err
 	}
+	if status == model.ListingApproved {
+		if _, err := ex.Exec(ctx, `UPDATE listings SET approved_at = ? WHERE id = ?`, db.Now(), id); err != nil {
+			return nil, err
+		}
+	}
 	return ListingByID(ctx, ex, id)
 }
 
 // UpdateListingDetails saves an owner's edit (everything they can change) and its new status.
 func UpdateListingDetails(ctx context.Context, ex db.Executor, l *model.Listing) error {
-	_, err := ex.Exec(ctx, `UPDATE listings SET title = ?, type = ?, price_per = ?, total = ?, utilities_monthly = ?,
+	if _, err := ex.Exec(ctx, `UPDATE listings SET title = ?, type = ?, price_per = ?, total = ?, utilities_monthly = ?,
 		deposit = ?, walk = ?, latitude = ?, longitude = ?, amenities = ?, description = ?, address = ?,
 		status = ?, review_note = ?, available_from = ?, bedrooms = ?, bathrooms = ?, capacity = ?, gender = ? WHERE id = ?`,
 		l.Title, l.Type, l.PricePer, l.Total, l.UtilitiesMonthly, l.Deposit, l.Walk, l.Latitude, l.Longitude,
 		l.Amenities, l.Description, l.Address, l.Status, l.ReviewNote,
-		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender, l.ID)
-	return err
+		l.AvailableFrom, l.Bedrooms, l.Bathrooms, l.Capacity, l.Gender, l.ID); err != nil {
+		return err
+	}
+	if l.Status != model.ListingApproved { // sent back for review: the 30 days start again when it is approved
+		_, err := ex.Exec(ctx, `UPDATE listings SET approved_at = NULL WHERE id = ?`, l.ID)
+		return err
+	}
+	return nil
 }
 
 func SetListingStatus(ctx context.Context, ex db.Executor, id int, status string, note *string) error {
-	_, err := ex.Exec(ctx, `UPDATE listings SET status = ?, review_note = ? WHERE id = ?`, status, note, id)
+	if _, err := ex.Exec(ctx, `UPDATE listings SET status = ?, review_note = ? WHERE id = ?`, status, note, id); err != nil {
+		return err
+	}
+	// approved_at is when it went live: set once on approval, cleared if it leaves the approved state.
+	if status == model.ListingApproved {
+		_, err := ex.Exec(ctx, `UPDATE listings SET approved_at = ? WHERE id = ? AND approved_at IS NULL`, db.Now(), id)
+		return err
+	}
+	_, err := ex.Exec(ctx, `UPDATE listings SET approved_at = NULL WHERE id = ?`, id)
 	return err
 }
 
@@ -264,4 +284,27 @@ func hasAllAmenities(have []string, needles []string) bool {
 		}
 	}
 	return true
+}
+
+// HomesDueFallbackReward are approved, visible, poster-owned homes that went live at least 30 days ago, have
+// no report open or upheld against them, and haven't paid their poster yet (a verified home already has).
+func HomesDueFallbackReward(ctx context.Context, ex db.Executor, now time.Time) ([][2]int, error) {
+	rows, err := ex.Query(ctx, `SELECT l.id, l.owner_id FROM listings l
+		WHERE l.owner_id IS NOT NULL AND l.status = 'approved' AND l.is_hidden = ? AND l.approved_at IS NOT NULL AND l.approved_at <= ?
+		AND NOT EXISTS (SELECT 1 FROM user_earnings e WHERE e.kind = 'listing_confirmed' AND e.ref_id = l.id)
+		AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'listing' AND r.target_id = l.id AND r.status IN ('pending', 'resolved'))
+		ORDER BY l.approved_at LIMIT 500`, false, db.Time{Time: now.AddDate(0, 0, -30)})
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][2]int
+	for rows.Next() {
+		var l, o int
+		if err := rows.Scan(&l, &o); err != nil {
+			return nil, err
+		}
+		out = append(out, [2]int{l, o})
+	}
+	return out, rows.Err()
 }

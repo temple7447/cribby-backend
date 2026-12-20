@@ -641,6 +641,11 @@ var goMigrations = []struct {
 			PRIMARY KEY (agent_id, school_id))`,
 		`CREATE INDEX ix_agent_areas_school ON agent_areas (school_id)`,
 	}},
+	// When a home went live, so "live for 30 days" counts from approval, not from when it was first posted.
+	{"048_listing_approved_at", []string{
+		`ALTER TABLE listings ADD COLUMN approved_at {TS}`,
+		`UPDATE listings SET approved_at = created_at WHERE status = 'approved'`,
+	}},
 }
 
 // MigrateGo applies pending Go-only migrations; call it after Migrate.
