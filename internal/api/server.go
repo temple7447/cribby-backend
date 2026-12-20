@@ -32,6 +32,8 @@ type Server struct {
 	maps   *google.Client
 	// assistant is the OpenRouter-backed Cribby AI; chats rate-limits it per user.
 	assistant  *ai.Client
+	images     *ai.ImageClient   // draws marketing pictures; nil or unconfigured = the button explains it is off
+	imageLimit *chatLimiter      // pictures per admin per hour: each one uses Eden credit
 	push       push.Sender       // phone notifications; nil turns them off
 	pay        payments.Provider // card payments for marketplace orders; off when no key is set
 	chats      *chatLimiter
@@ -43,7 +45,7 @@ type Server struct {
 }
 
 func New(cfg *config.Settings, database *db.DB, mail email.Sender, photos storage.Storage, maps *google.Client, assistant *ai.Client, log *slog.Logger) *Server {
-	s := &Server{pay: payments.NewPaystack(cfg.PaystackSecretKey), cfg: cfg, DB: database, mail: mail, photos: photos, maps: maps, assistant: assistant, chats: newChatLimiter(), auth: newAuthLimits(), errReports: newAttemptLimiter(time.Hour), mapsLimit: newLimiter(150, 10*time.Minute), log: log, mux: http.NewServeMux()}
+	s := &Server{pay: payments.NewPaystack(cfg.PaystackSecretKey), cfg: cfg, DB: database, mail: mail, photos: photos, maps: maps, assistant: assistant, chats: newChatLimiter(), imageLimit: newLimiter(20, time.Hour), auth: newAuthLimits(), errReports: newAttemptLimiter(time.Hour), mapsLimit: newLimiter(150, 10*time.Minute), log: log, mux: http.NewServeMux()}
 	s.push = push.NewExpo(cfg.ExpoAccessToken)
 	s.mail = pushingMailer{Sender: mail, s: s}
 	s.routes()
@@ -128,6 +130,7 @@ func (s *Server) routes() {
 	m.Handle("GET "+p+"/admin/staff/{user_id}/sessions", s.h(s.adminStaffSessions))
 	m.Handle("POST "+p+"/admin/staff/{user_id}/logout-all", s.h(s.adminLogoutStaff))
 	m.Handle("GET "+p+"/admin/staff", s.h(s.adminListStaff))
+	m.Handle("POST "+p+"/admin/ai/image", s.h(s.adminGenerateImage))
 	m.Handle("GET "+p+"/admin/payroll/staff", s.h(s.payrollStaff))
 	m.Handle("PUT "+p+"/admin/payroll/staff/{user_id}", s.h(s.payrollSaveStaff))
 	m.Handle("GET "+p+"/admin/payroll/runs", s.h(s.payrollRuns))

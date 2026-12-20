@@ -54,6 +54,9 @@ type Settings struct {
 	// list, tried in order. Empty turns it off.
 	OpenRouterFallbackModel string
 	OpenRouterReasoning     bool
+	// Eden AI draws the marketing images (server-side only). The model is an Eden id.
+	EdenAIAPIKey     string
+	EdenAIImageModel string
 
 	// Paystack takes card payments for marketplace orders. Empty keeps buying switched off.
 	PaystackSecretKey string
@@ -115,6 +118,8 @@ func Load() *Settings {
 		OpenRouterModel:         str("OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free"),
 		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free"),
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),
+		EdenAIAPIKey:            str("EDENAI_API_KEY", ""),
+		EdenAIImageModel:        str("EDENAI_IMAGE_MODEL", "image/generation/ovhcloud/stable-diffusion-xl-base-v10"),
 
 		PaystackSecretKey:    str("PAYSTACK_SECRET_KEY", ""),
 		PlatformFeePercent:   integer("PLATFORM_FEE_PERCENT", 5),

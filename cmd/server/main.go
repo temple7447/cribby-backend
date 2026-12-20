@@ -72,7 +72,7 @@ func main() {
 		storage.NewCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret),
 		google.New(cfg.GoogleMapsAPIKey),
 		withAILog(ai.New(cfg.OpenRouterAPIKey, cfg.OpenRouterModel, cfg.OpenRouterReasoning).WithFallback(strings.Split(cfg.OpenRouterFallbackModel, ",")...), log),
-		log)
+		log).WithImages(ai.NewImages(cfg.EdenAIAPIKey, cfg.EdenAIImageModel))
 
 	httpSrv := &http.Server{
 		Addr:              ":" + cfg.Port,

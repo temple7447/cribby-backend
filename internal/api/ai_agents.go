@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"campus-backend/internal/ai"
 	"campus-backend/internal/country"
@@ -173,6 +174,47 @@ func (s *Server) adminWeeklyPosts(w http.ResponseWriter, r *http.Request) error 
 		return httpErr(http.StatusBadGateway, "The AI gave an unusable answer. Please try again")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"posts": posts})
+	return nil
+}
+
+// WithImages sets the picture drawer (Eden AI).
+func (s *Server) WithImages(c *ai.ImageClient) *Server {
+	s.images = c
+	return s
+}
+
+// adminGenerateImage: POST /admin/ai/image {prompt} draws the picture and sends it back as image bytes.
+func (s *Server) adminGenerateImage(w http.ResponseWriter, r *http.Request) error {
+	user, err := s.currentAdmin(r)
+	if err != nil {
+		return err
+	}
+	if !s.images.Configured() {
+		return httpErr(http.StatusServiceUnavailable, "Picture drawing isn't switched on yet. Add EDENAI_API_KEY on the server")
+	}
+	var p struct {
+		Prompt string `json:"prompt"`
+	}
+	if err := bindJSON(r, &p); err != nil {
+		return err
+	}
+	p.Prompt = strings.TrimSpace(p.Prompt)
+	if n := utf8.RuneCountInString(p.Prompt); n < 4 || n > 400 {
+		return httpErr(http.StatusUnprocessableEntity, "Send a picture description of 4 to 400 characters")
+	}
+	if !s.imageLimit.allow(user.ID, time.Now()) {
+		return httpErr(http.StatusTooManyRequests, "That's a lot of pictures for one hour. Please wait a little and try again")
+	}
+	// These models draw garbled lettering, so ask for none: add words to the post yourself.
+	img, err := s.images.Generate(r.Context(), p.Prompt+", no text, no letters, no words, no logos, no watermark")
+	if err != nil {
+		s.log.Warn("image generation failed", "err", err)
+		return httpErr(http.StatusBadGateway, "Couldn't draw the picture right now. Please try again in a moment")
+	}
+	w.Header().Set("Content-Type", http.DetectContentType(img))
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(img)
 	return nil
 }
 

@@ -348,6 +348,7 @@ type env struct {
 	photos *fakeStorage
 	google *fakeGoogle
 	ai     *fakeAI
+	eden   *fakeEden
 	pay    *fakePay
 	api    *api.Server
 }
@@ -439,7 +440,7 @@ func newEnvWith(t *testing.T, tweak func(*config.Settings)) *env {
 	t.Helper()
 	security.BcryptCost = bcrypt.MinCost // keep the suite fast
 	d := openTestDB(t)
-	e := &env{t: t, db: d, mail: &fakeMail{}, push: &fakePush{}, google: newFakeGoogle(), ai: newFakeAI(), photos: &fakeStorage{
+	e := &env{t: t, db: d, mail: &fakeMail{}, push: &fakePush{}, google: newFakeGoogle(), ai: newFakeAI(), eden: newFakeEden(), photos: &fakeStorage{
 		configured: true, urlFmt: "https://res.cloudinary.com/test/photo%d.jpg", idFmt: "photo%d",
 	}}
 	cfg := config.Load()
@@ -450,9 +451,9 @@ func newEnvWith(t *testing.T, tweak func(*config.Settings)) *env {
 		tweak(cfg)
 	}
 	e.pay = &fakePay{on: true, paid: map[string]int{}}
-	e.api = api.New(cfg, d, e.mail, e.photos, e.google.client, e.ai.client, slog.New(slog.NewTextHandler(io.Discard, nil))).WithPayments(e.pay).WithPush(e.push)
+	e.api = api.New(cfg, d, e.mail, e.photos, e.google.client, e.ai.client, slog.New(slog.NewTextHandler(io.Discard, nil))).WithPayments(e.pay).WithPush(e.push).WithImages(e.eden.client)
 	e.srv = httptest.NewServer(e.api.Handler())
-	t.Cleanup(func() { e.srv.Close(); e.google.srv.Close(); e.ai.srv.Close(); d.Close() })
+	t.Cleanup(func() { e.srv.Close(); e.google.srv.Close(); e.ai.srv.Close(); e.eden.srv.Close(); d.Close() })
 	return e
 }
 
