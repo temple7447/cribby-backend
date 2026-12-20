@@ -208,3 +208,32 @@ func TestASlowModelDoesNotHoldUpTheBackup(t *testing.T) {
 		t.Fatalf("the backup should have answered long before the main model's timeout: %v", time.Since(start))
 	}
 }
+
+func TestAnotherProviderAnswersWhenEveryOpenRouterModelFails(t *testing.T) {
+	f := newFakeRouter(map[string]string{"main": "status:429", "backup": "status:429"})
+	defer f.srv.Close()
+	var gotAuth, gotModel string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Model     string `json:"model"`
+			Reasoning any    `json:"reasoning"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		gotAuth, gotModel = r.Header.Get("Authorization"), body.Model
+		if body.Reasoning != nil {
+			t.Error("OpenRouter-only options must not go to the other provider")
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"from the other provider"}}]}`)
+	}))
+	defer other.Close()
+	c := clientFor(f, "main", "backup").WithExtraProvider("edenai/m", other.URL, "other-key", "m")
+	c.Reasoning = true
+	got, err := c.Chat(context.Background(), hi)
+	if err != nil || got != "from the other provider" || gotAuth != "Bearer other-key" || gotModel != "m" {
+		t.Fatalf("got %q, %v, auth %q, model %q", got, err, gotAuth, gotModel)
+	}
+	// Without a key the extra provider is simply not added.
+	if n := len(clientFor(f, "main").WithExtraProvider("x", other.URL, "", "m").Fallbacks); n != 0 {
+		t.Fatalf("a provider without a key must be skipped, got %d fallbacks", n)
+	}
+}

@@ -50,6 +50,8 @@ type Client struct {
 	// HedgeAfter starts the next model alongside one that hasn't answered yet; 0 turns that off.
 	HedgeAfter time.Duration
 
+	routes map[string]route // backup models served by another provider, by the name they go by in Fallbacks
+
 	mu    sync.Mutex
 	until map[string]time.Time // model -> don't try it first until then (it just failed)
 }
@@ -86,6 +88,23 @@ func (c *Client) WithFallback(models ...string) *Client {
 			c.Fallbacks = append(c.Fallbacks, m)
 		}
 	}
+	return c
+}
+
+// route is a model hosted somewhere other than OpenRouter (same chat format, own address and key).
+type route struct{ url, key, model string }
+
+// WithExtraProvider adds a last-resort model from another OpenAI-style provider, tried after the OpenRouter
+// models. name only labels it in logs; it is skipped when the key or address is empty.
+func (c *Client) WithExtraProvider(name, url, key, model string) *Client {
+	if name == "" || url == "" || key == "" || model == "" {
+		return c
+	}
+	if c.routes == nil {
+		c.routes = map[string]route{}
+	}
+	c.routes[name] = route{url, key, model}
+	c.Fallbacks = append(c.Fallbacks, name)
 	return c
 }
 
@@ -232,20 +251,25 @@ func (c *Client) markFailed(model string, err error) {
 
 // chatOnce asks one model.
 func (c *Client) chatOnce(ctx context.Context, model string, msgs []Message) (string, error) {
-	body := map[string]any{
-		"model": model, "messages": msgs, "max_tokens": c.MaxTokens, "temperature": 0.4,
+	url, key, wire := c.URL, c.APIKey, model
+	other, elsewhere := c.routes[model]
+	if elsewhere {
+		url, key, wire = other.url, other.key, other.model
 	}
-	if c.Reasoning {
+	body := map[string]any{
+		"model": wire, "messages": msgs, "max_tokens": c.MaxTokens, "temperature": 0.4,
+	}
+	if c.Reasoning && !elsewhere {
 		// Short thinking keeps answers fast and leaves the token budget for the answer itself;
 		// exclude keeps the thinking out of the response, since it is thrown away anyway.
 		body["reasoning"] = map[string]any{"effort": "low", "exclude": true}
 	}
 	b, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(b))
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", "application/json")
 	// Optional attribution headers OpenRouter uses for app rankings.
 	req.Header.Set("HTTP-Referer", "https://cribby.space")

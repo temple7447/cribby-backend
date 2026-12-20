@@ -57,6 +57,7 @@ type Settings struct {
 	// Eden AI draws the marketing images (server-side only). The model is an Eden id.
 	EdenAIAPIKey     string
 	EdenAIImageModel string
+	EdenAIChatModel  string
 	// AIML API is the backup picture drawer, used when Eden AI fails.
 	AIMLAPIKey        string
 	AIMLAPIImageModel string
@@ -122,6 +123,7 @@ func Load() *Settings {
 		OpenRouterFallbackModel: str("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free"),
 		OpenRouterReasoning:     boolean("OPENROUTER_REASONING", true),
 		EdenAIAPIKey:            str("EDENAI_API_KEY", ""),
+		EdenAIChatModel:         str("EDENAI_CHAT_MODEL", "olala-v1.0-mini-7a1b"),
 		EdenAIImageModel:        str("EDENAI_IMAGE_MODEL", "image/generation/ovhcloud/stable-diffusion-xl-base-v10"),
 		AIMLAPIKey:              str("AIMLAPI_KEY", ""),
 		AIMLAPIImageModel:       str("AIMLAPI_IMAGE_MODEL", "flux/schnell"),

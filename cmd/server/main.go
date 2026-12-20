@@ -71,7 +71,7 @@ func main() {
 		email.NewResend(cfg.ResendAPIKey, cfg.EmailFrom, cfg.EmailVerifyExpireMinutes, cfg.PasswordResetExpireMinutes),
 		storage.NewCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret),
 		google.New(cfg.GoogleMapsAPIKey),
-		withAILog(ai.New(cfg.OpenRouterAPIKey, cfg.OpenRouterModel, cfg.OpenRouterReasoning).WithFallback(strings.Split(cfg.OpenRouterFallbackModel, ",")...), log),
+		withAILog(ai.New(cfg.OpenRouterAPIKey, cfg.OpenRouterModel, cfg.OpenRouterReasoning).WithFallback(strings.Split(cfg.OpenRouterFallbackModel, ",")...).WithExtraProvider("edenai/"+cfg.EdenAIChatModel, "https://api.edenai.run/v3/chat/completions", cfg.EdenAIAPIKey, cfg.EdenAIChatModel), log),
 		log).WithImages(withImageLog(ai.NewImageSet(
 		ai.NewImages(cfg.EdenAIAPIKey, cfg.EdenAIImageModel),
 		ai.NewAIMLImages(cfg.AIMLAPIKey, cfg.AIMLAPIImageModel)), log))
