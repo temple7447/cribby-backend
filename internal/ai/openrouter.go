@@ -204,6 +204,9 @@ func (c *Client) order() []string {
 
 // markFailed benches a model for a while. A refusal of the text itself (400) says nothing about the model.
 func (c *Client) markFailed(model string, err error) {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return // just slow: the next model is already started alongside it, and the best model should stay first
+	}
 	rest := time.Minute
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
