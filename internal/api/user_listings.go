@@ -532,8 +532,8 @@ func listingCountry(chosen, fallback string) string {
 	return country.Normalize(fallback)
 }
 
-// adminAllListings: GET /admin/listings/all — every approved home, including ones hidden after a report,
-// which the public list leaves out (so staff can find and un-hide them).
+// adminAllListings: GET /admin/listings/all — every home in every status, including ones hidden after a
+// report, which the public list leaves out (so staff see the whole picture in one place).
 func (s *Server) adminAllListings(w http.ResponseWriter, r *http.Request) error {
 	if _, err := s.currentAdmin(r); err != nil {
 		return err
