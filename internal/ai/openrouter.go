@@ -62,7 +62,7 @@ func New(apiKey, model string, reasoning bool) *Client {
 		// nemotron-3.5-super-vl needs 40-50s for the long advisor answers, so the first model gets 55s and a
 		// backup still has room inside the total.
 		AttemptTimeout: 55 * time.Second,
-		TotalTimeout:   90 * time.Second,
+		TotalTimeout:   85 * time.Second,
 	}
 }
 
