@@ -129,6 +129,8 @@ var routePerms = map[string]perm{
 	"GET /admin/staff/{user_id}/sessions":            PermStaff,
 	"POST /admin/staff/{user_id}/logout-all":         PermStaff,
 	"POST /admin/ai/marketing":                       PermMarketingView,
+	"POST /admin/ai/marketing/jobs":                  PermMarketingView,
+	"GET /admin/ai/marketing/jobs/{id}":              PermMarketingView,
 	"POST /admin/ai/weekly-posts":                    PermMarketingView,
 	"POST /admin/ai/image-prompt":                    PermMarketingView,
 	"POST /admin/ai/image":                           PermMarketingView,

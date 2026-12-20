@@ -32,8 +32,9 @@ type Server struct {
 	maps   *google.Client
 	// assistant is the OpenRouter-backed Cribby AI; chats rate-limits it per user.
 	assistant  *ai.Client
-	images     *ai.ImageSet      // draws marketing pictures; nil or unconfigured = the button explains it is off
-	imageLimit *chatLimiter      // pictures per admin per hour: each one uses Eden credit
+	images     *ai.ImageSet // draws marketing pictures; nil or unconfigured = the button explains it is off
+	imageLimit *chatLimiter
+	adviceJobs adviceJobs        // pictures per admin per hour: each one uses Eden credit
 	push       push.Sender       // phone notifications; nil turns them off
 	pay        payments.Provider // card payments for marketplace orders; off when no key is set
 	chats      *chatLimiter
@@ -272,6 +273,8 @@ func (s *Server) routes() {
 	m.Handle("POST "+p+"/admin/ai/review-report", s.h(s.adminReviewReport))
 	m.Handle("POST "+p+"/admin/ai/chat", s.h(s.adminChat))
 	m.Handle("POST "+p+"/admin/ai/marketing", s.h(s.adminMarketingAdvice))
+	m.Handle("POST "+p+"/admin/ai/marketing/jobs", s.h(s.startMarketingAdvice))
+	m.Handle("GET "+p+"/admin/ai/marketing/jobs/{id}", s.h(s.marketingAdviceJob))
 	m.Handle("POST "+p+"/admin/ai/listing-check", s.h(s.adminAIListingCheck))
 	m.Handle("POST "+p+"/ai/listing-writer", s.h(s.aiListingWriter))
 	m.Handle("POST "+p+"/ai/write", s.h(s.aiWrite))

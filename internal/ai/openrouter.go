@@ -98,12 +98,17 @@ func (c *Client) Configured() bool { return c != nil && c.APIKey != "" && c.Mode
 // so one model going down or hitting its limit doesn't take the assistant with it. A model that just failed
 // is tried last for a while, so people aren't kept waiting on it every time.
 func (c *Client) Chat(ctx context.Context, msgs []Message) (string, error) {
+	return c.ChatWithin(ctx, msgs, c.TotalTimeout)
+}
+
+// ChatWithin is Chat with its own overall time limit, for background work that has no proxy waiting on it.
+func (c *Client) ChatWithin(ctx context.Context, msgs []Message, total time.Duration) (string, error) {
 	if !c.Configured() {
 		return "", ErrNotConfigured
 	}
-	if c.TotalTimeout > 0 {
+	if total > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, c.TotalTimeout)
+		ctx, cancel = context.WithTimeout(ctx, total)
 		defer cancel()
 	}
 	order := c.order()
