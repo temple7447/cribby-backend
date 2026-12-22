@@ -153,6 +153,7 @@ func TestEachLaterStarterBatchArrivesOnceOnAnOlderList(t *testing.T) {
 	}{
 		{"seed_ideas_2026_12_22", []string{"Target visitors by time of day"}},
 		{"seed_ideas_2026_12_22b", []string{"Light and water status by area", "Cheap food and services nearby", "Today on your campus screen"}},
+		{"seed_ideas_2026_12_22c", []string{"Student poll: what do students need every day"}},
 	}
 	f := newLandlordFixture(t)
 	e := f.e
