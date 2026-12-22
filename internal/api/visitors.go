@@ -25,8 +25,8 @@ func (s *Server) visit(w http.ResponseWriter, r *http.Request) error {
 	if !visitorIDRe.MatchString(in.Visitor) || (in.Platform != "app" && in.Platform != "web") {
 		return httpErr(http.StatusUnprocessableEntity, "Not a valid visit")
 	}
-	day := time.Now().UTC().Format("2006-01-02")
-	if err := store.RecordVisit(r.Context(), s.DB.Executor, in.Visitor, in.Platform, day, s.signedInUser(r) != nil); err != nil {
+	now := time.Now().UTC()
+	if err := store.RecordVisit(r.Context(), s.DB.Executor, in.Visitor, in.Platform, now.Format("2006-01-02"), now.Hour(), s.signedInUser(r) != nil); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

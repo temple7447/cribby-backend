@@ -9,13 +9,13 @@ import (
 
 // RecordVisit notes that this visitor (a random id from their own device) opened the app or website today.
 // signedIn only ever turns on: a visitor who made an account stops counting as a guest.
-func RecordVisit(ctx context.Context, ex db.Executor, visitor, platform, day string, signedIn bool) error {
+func RecordVisit(ctx context.Context, ex db.Executor, visitor, platform, day string, hour int, signedIn bool) error {
 	if _, err := ex.Exec(ctx, `INSERT INTO visitors (visitor, platform, first_day, last_day, signed_in) VALUES (?,?,?,?,?)
 		ON CONFLICT (visitor) DO UPDATE SET last_day = excluded.last_day,
 		signed_in = (visitors.signed_in OR excluded.signed_in)`, visitor, platform, day, day, signedIn); err != nil {
 		return err
 	}
-	_, err := ex.Exec(ctx, `INSERT INTO visitor_days (visitor, day, platform) VALUES (?,?,?) ON CONFLICT (visitor, day) DO NOTHING`, visitor, day, platform)
+	_, err := ex.Exec(ctx, `INSERT INTO visitor_days (visitor, day, platform, hour) VALUES (?,?,?,?) ON CONFLICT (visitor, day) DO NOTHING`, visitor, day, platform, hour)
 	return err
 }
 
@@ -43,6 +43,10 @@ type VisitorStats struct {
 	AllTime   int           `json:"all_time"`
 	AllGuests int           `json:"all_guests"`
 	Days      []VisitorDay  `json:"days"`
+	// Hours[h] is how many visitors first opened Cribby that day in hour h, West Africa Time (UTC+1), over 30 days.
+	Hours [24]int `json:"hours"`
+	// Frequency[n-1] is how many of the last 7 days' visitors came on n different days.
+	Frequency [7]int `json:"frequency"`
 }
 
 func visitorWindow(ctx context.Context, ex db.Executor, since string) (VisitorWindow, error) {
@@ -100,5 +104,37 @@ func VisitorSummary(ctx context.Context, ex db.Executor, now time.Time) (*Visito
 			}
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	hr, err := ex.Query(ctx, `SELECT hour, COUNT(*) FROM visitor_days WHERE day >= ? AND hour >= 0 GROUP BY hour`, day(29))
+	if err != nil {
+		return nil, err
+	}
+	defer hr.Close()
+	for hr.Next() {
+		var h, n int
+		if err := hr.Scan(&h, &n); err != nil {
+			return nil, err
+		}
+		out.Hours[(h+1)%24] += n // UTC -> West Africa Time
+	}
+	if err := hr.Err(); err != nil {
+		return nil, err
+	}
+	fr, err := ex.Query(ctx, `SELECT n, COUNT(*) FROM (SELECT visitor, COUNT(*) AS n FROM visitor_days WHERE day >= ? GROUP BY visitor) t GROUP BY n`, day(6))
+	if err != nil {
+		return nil, err
+	}
+	defer fr.Close()
+	for fr.Next() {
+		var n, c int
+		if err := fr.Scan(&n, &c); err != nil {
+			return nil, err
+		}
+		if n >= 1 && n <= 7 {
+			out.Frequency[n-1] = c
+		}
+	}
+	return out, fr.Err()
 }

@@ -668,6 +668,10 @@ var goMigrations = []struct {
 			position INTEGER NOT NULL DEFAULT 0, created_at {TS} NOT NULL, updated_at {TS} NOT NULL)`,
 		`CREATE INDEX ix_ideas_status ON ideas (status, position)`,
 	}},
+	// Which hour of the day (UTC) a visitor first opened Cribby that day, for "busiest hours". -1 = not known (older rows).
+	{"053_visitor_hours", []string{
+		`ALTER TABLE visitor_days ADD COLUMN hour INTEGER NOT NULL DEFAULT -1`,
+	}},
 	// Invite a friend: every signed-in person gets a personal code; a friend who rents through it earns them a reward.
 	// Personal codes are kept apart from the group-leader codes an admin makes.
 	{"051_personal_referral_codes", []string{

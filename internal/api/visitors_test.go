@@ -24,6 +24,14 @@ func TestVisitorsAreCountedWithoutAnAccount(t *testing.T) {
 	if out["all_time"].(float64) != 3 || out["all_guests"].(float64) != 2 || len(list(out["days"])) != 14 {
 		t.Fatalf("totals=%v", out)
 	}
+	// busiest hours (24 slots, each first open counted once) and how many days people came
+	sum := 0.0
+	for _, h := range list(out["hours"]) {
+		sum += h.(float64)
+	}
+	if len(list(out["hours"])) != 24 || sum != 3 || list(out["frequency"])[0].(float64) != 3 {
+		t.Fatalf("hours=%v frequency=%v", out["hours"], out["frequency"])
+	}
 	// a guest who later signs in stops counting as a guest
 	e.expect(204, "POST", "/visit", token, obj{"visitor": guestA, "platform": "app"})
 	out = e.expect(200, "GET", "/admin/marketing/visitors", adminTok, nil).(obj)
