@@ -1,6 +1,12 @@
 package api_test
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+
+	"campus-backend/internal/store"
+)
 
 func TestVisitorsAreCountedWithoutAnAccount(t *testing.T) {
 	e := newEnv(t)
@@ -37,5 +43,51 @@ func TestVisitorsAreCountedWithoutAnAccount(t *testing.T) {
 	out = e.expect(200, "GET", "/admin/marketing/visitors", adminTok, nil).(obj)
 	if out["all_guests"].(float64) != 1 {
 		t.Fatalf("guest should become a member: %v", out)
+	}
+}
+
+func TestVisitorHoursAreInWestAfricaTimeAndComeBacksAreCounted(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	ex := e.db.Executor
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	day := func(back int) string { return now.AddDate(0, 0, -back).Format("2006-01-02") }
+	visit := func(who, d string, hour int) {
+		t.Helper()
+		if err := store.RecordVisit(ctx, ex, who, "app", d, hour, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 10:00 UTC is 11:00 in Lagos; 23:00 UTC is 00:00 the next day in Lagos (the slot wraps to 0).
+	visit("visitor-aaaaaaaaaaaaaaaa", day(0), 10)
+	visit("visitor-bbbbbbbbbbbbbbbb", day(0), 23)
+	visit("visitor-cccccccccccccccc", day(1), 10)
+	visit("visitor-cccccccccccccccc", day(2), 10)
+	visit("visitor-cccccccccccccccc", day(3), 10)
+	visit("visitor-aaaaaaaaaaaaaaaa", day(1), 10)
+	// a second open on the same day changes nothing: the first hour is the one that counts
+	visit("visitor-aaaaaaaaaaaaaaaa", day(0), 3)
+	// a visit older than 30 days is left out of the hours, and one without a known hour too
+	visit("visitor-dddddddddddddddd", day(40), 10)
+	visit("visitor-eeeeeeeeeeeeeeee", day(1), -1)
+
+	out, err := store.VisitorSummary(ctx, ex, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// day(0): a@10, b@23. day(1): c@10, a@10 (e unknown). day(2): c@10. day(3): c@10. => 10 UTC five times, 23 UTC once.
+	if out.Hours[11] != 5 || out.Hours[0] != 1 {
+		t.Fatalf("hours (WAT) = %v", out.Hours)
+	}
+	total := 0
+	for _, n := range out.Hours {
+		total += n
+	}
+	if total != 6 {
+		t.Fatalf("hours should hold 6 first-opens, got %d: %v", total, out.Hours)
+	}
+	// last 7 days: a came on 2 days, b on 1, c on 3, e on 1 (day(40) is outside the week)
+	if out.Frequency != [7]int{2, 1, 1, 0, 0, 0, 0} {
+		t.Fatalf("frequency = %v", out.Frequency)
 	}
 }

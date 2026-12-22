@@ -59,3 +59,88 @@ func TestIdeasListIsOwnerOnlyAndKeepsOrder(t *testing.T) {
 		}
 	}
 }
+
+func ideaTitles(l []any) map[string]int {
+	out := map[string]int{}
+	for _, i := range l {
+		out[i.(obj)["title"].(string)]++
+	}
+	return out
+}
+
+// An owner who opened the list before a newer idea was written still gets that idea, exactly once, and keeps
+// whatever they changed: ideas they deleted stay deleted and their own ideas stay.
+func TestNewStarterIdeaReachesAnExistingListOnce(t *testing.T) {
+	f := newLandlordFixture(t)
+	e := f.e
+	const newOne = "Target visitors by time of day"
+	const oldOne = "Lost and found"
+
+	first := list(e.expect(200, "GET", "/admin/ideas", f.admin, nil))
+	if ideaTitles(first)[newOne] != 1 || ideaTitles(first)[oldOne] != 1 {
+		t.Fatalf("fresh list: %v", ideaTitles(first))
+	}
+
+	// Rewind to how the list looked before the newer idea existed.
+	var newID int
+	for _, i := range first {
+		if i.(obj)["title"] == newOne {
+			newID = id(i.(obj))
+		}
+	}
+	e.expect(200, "DELETE", path("/admin/ideas/%d", newID), f.admin, nil)
+	e.exec(`DELETE FROM go_migrations WHERE name = ?`, "seed_ideas_2026_12_22")
+	// The owner has also deleted an older starter idea and written their own.
+	var oldID int
+	for _, i := range first {
+		if i.(obj)["title"] == oldOne {
+			oldID = id(i.(obj))
+		}
+	}
+	e.expect(200, "DELETE", path("/admin/ideas/%d", oldID), f.admin, nil)
+	e.expect(200, "POST", "/admin/ideas", f.admin, obj{"title": "My own idea"})
+
+	got := ideaTitles(list(e.expect(200, "GET", "/admin/ideas", f.admin, nil)))
+	if got[newOne] != 1 {
+		t.Fatalf("new idea should arrive once, got %d", got[newOne])
+	}
+	if got[oldOne] != 0 {
+		t.Fatalf("a deleted starter idea came back")
+	}
+	if got["My own idea"] != 1 {
+		t.Fatalf("the owner's own idea was lost: %v", got)
+	}
+
+	// Opening the list again never adds it twice.
+	for range 3 {
+		again := ideaTitles(list(e.expect(200, "GET", "/admin/ideas", f.admin, nil)))
+		if again[newOne] != 1 {
+			t.Fatalf("duplicate after reopening: %d", again[newOne])
+		}
+	}
+
+	// And once the owner deletes it, it stays gone.
+	all := list(e.expect(200, "GET", "/admin/ideas", f.admin, nil))
+	for _, i := range all {
+		if i.(obj)["title"] == newOne {
+			e.expect(200, "DELETE", path("/admin/ideas/%d", id(i.(obj))), f.admin, nil)
+		}
+	}
+	if left := ideaTitles(list(e.expect(200, "GET", "/admin/ideas", f.admin, nil))); left[newOne] != 0 {
+		t.Fatalf("a deleted idea came back")
+	}
+}
+
+func TestOnlyTheOwnerCanTouchIdeas(t *testing.T) {
+	f := newLandlordFixture(t)
+	e := f.e
+	// A staff member with the plain admin role (everything except staff and payroll) must not see the ideas list.
+	tok, u := e.signup("plain-admin@gmail.com")
+	e.makeAdmin(id(u))
+	e.exec(`UPDATE users SET staff_role = ? WHERE id = ?`, "admin", id(u))
+	e.expect(403, "GET", "/admin/ideas", tok, nil)
+	e.expect(403, "POST", "/admin/ideas", tok, obj{"title": "sneaky"})
+	e.expect(403, "PATCH", "/admin/ideas/1", tok, obj{"status": "next"})
+	e.expect(403, "DELETE", "/admin/ideas/1", tok, nil)
+	e.expect(200, "GET", "/admin/ideas", f.admin, nil)
+}
