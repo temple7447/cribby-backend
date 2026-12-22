@@ -144,3 +144,70 @@ func TestOnlyTheOwnerCanTouchIdeas(t *testing.T) {
 	e.expect(403, "DELETE", "/admin/ideas/1", tok, nil)
 	e.expect(200, "GET", "/admin/ideas", f.admin, nil)
 }
+
+// Every starter batch reaches a list that was opened before it existed, once, without disturbing the owner's changes.
+func TestEachLaterStarterBatchArrivesOnceOnAnOlderList(t *testing.T) {
+	batches := []struct {
+		marker string
+		titles []string
+	}{
+		{"seed_ideas_2026_12_22", []string{"Target visitors by time of day"}},
+		{"seed_ideas_2026_12_22b", []string{"Light and water status by area", "Cheap food and services nearby", "Today on your campus screen"}},
+	}
+	f := newLandlordFixture(t)
+	e := f.e
+	fresh := list(e.expect(200, "GET", "/admin/ideas", f.admin, nil))
+	for _, b := range batches {
+		for _, title := range b.titles {
+			if n := ideaTitles(fresh)[title]; n != 1 {
+				t.Fatalf("%q on a fresh list: %d", title, n)
+			}
+		}
+	}
+	// Titles are unique across the whole starter list.
+	for title, n := range ideaTitles(fresh) {
+		if n != 1 {
+			t.Fatalf("%q appears %d times", title, n)
+		}
+	}
+	// The owner moves one older idea along; that must survive every later batch arriving.
+	var moved int
+	for _, i := range fresh {
+		if i.(obj)["title"] == "Notifications are back" {
+			moved = id(i.(obj))
+		}
+	}
+	e.expect(200, "PATCH", path("/admin/ideas/%d", moved), f.admin, obj{"status": "next"})
+	for _, b := range batches {
+		// Rewind to before this batch: remove its ideas and the record that it was added.
+		for _, i := range list(e.expect(200, "GET", "/admin/ideas", f.admin, nil)) {
+			for _, title := range b.titles {
+				if i.(obj)["title"] == title {
+					e.expect(200, "DELETE", path("/admin/ideas/%d", id(i.(obj))), f.admin, nil)
+				}
+			}
+		}
+		e.exec(`DELETE FROM go_migrations WHERE name = ?`, b.marker)
+		got := ideaTitles(list(e.expect(200, "GET", "/admin/ideas", f.admin, nil)))
+		for _, title := range b.titles {
+			if got[title] != 1 {
+				t.Fatalf("%q after its batch was re-run: %d", title, got[title])
+			}
+		}
+	}
+	for range 3 {
+		got := ideaTitles(list(e.expect(200, "GET", "/admin/ideas", f.admin, nil)))
+		for _, b := range batches {
+			for _, title := range b.titles {
+				if got[title] != 1 {
+					t.Fatalf("%q after reopening: %d", title, got[title])
+				}
+			}
+		}
+	}
+	for _, i := range list(e.expect(200, "GET", "/admin/ideas", f.admin, nil)) {
+		if id(i.(obj)) == moved && i.(obj)["status"] != "next" {
+			t.Fatalf("the owner's change was undone: %v", i)
+		}
+	}
+}

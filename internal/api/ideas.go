@@ -35,6 +35,12 @@ var seedBatches = []seedBatch{
 	{"seed_ideas_2026_12_22", []store.Idea{
 		{Title: "Target visitors by time of day", Notes: "Use the busiest hours and the come-back numbers on the Visitors card to time posts, offers and push messages for the hour people are most active. Needs notifications back first.", Impact: 2, Effort: 2},
 	}},
+	// What students need every single day: reasons to open Cribby daily, not only when house hunting.
+	{"seed_ideas_2026_12_22b", []store.Idea{
+		{Title: "Light and water status by area", Notes: "Students report whether there is light and water in their area (a daily question in Nigeria that no app owns). Agents and renters already know their areas. Needs notifications back to alert people when light returns.", Impact: 3, Effort: 2},
+		{Title: "Cheap food and services nearby", Notes: "Food, laundry, printing and repairs near campus, listed by vendors who pay to be shown. Extends the Nearby map we already have.", Impact: 2, Effort: 2},
+		{Title: "Today on your campus screen", Notes: "One daily screen that mixes light and water status, cheap food nearby, free and for-sale items near you, lost and found and campus notices. Housing is why people install Cribby; this is why they open it every day. Build the parts above first, then bring them together.", Impact: 3, Effort: 3},
+	}},
 }
 
 // seedIdeasOnce adds every batch that has not been added yet. A batch and its record that it was added are saved
