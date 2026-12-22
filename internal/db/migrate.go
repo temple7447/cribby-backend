@@ -660,6 +660,14 @@ var goMigrations = []struct {
 			PRIMARY KEY (visitor, day))`,
 		`CREATE INDEX ix_visitor_days_day ON visitor_days (day, platform)`,
 	}},
+	// The owner's ideas list: things to build later, kept in order and moved from Idea to Next to Building to Shipped.
+	{"052_ideas", []string{
+		`CREATE TABLE ideas (
+			id {PK}, title VARCHAR(160) NOT NULL, notes VARCHAR(4000) NOT NULL DEFAULT '',
+			status VARCHAR(10) NOT NULL DEFAULT 'idea', impact INTEGER NOT NULL DEFAULT 0, effort INTEGER NOT NULL DEFAULT 0,
+			position INTEGER NOT NULL DEFAULT 0, created_at {TS} NOT NULL, updated_at {TS} NOT NULL)`,
+		`CREATE INDEX ix_ideas_status ON ideas (status, position)`,
+	}},
 	// Invite a friend: every signed-in person gets a personal code; a friend who rents through it earns them a reward.
 	// Personal codes are kept apart from the group-leader codes an admin makes.
 	{"051_personal_referral_codes", []string{

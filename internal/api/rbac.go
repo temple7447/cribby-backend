@@ -32,10 +32,11 @@ const (
 	PermAudit           perm = "audit.view"       // the staff activity log
 	PermStaff           perm = "staff.manage"     // give, change or remove staff roles
 	PermPayroll         perm = "payroll"          // staff salaries and pay runs: owner only
+	PermIdeas           perm = "ideas"            // the ideas list: owner only
 )
 
 var allPerms = []perm{PermOverview, PermUsersView, PermUsersManage, PermListings, PermModeration, PermVendors,
-	PermMarketingView, PermMarketingManage, PermFinanceView, PermFinanceManage, PermDelete, PermSystem, PermAudit, PermStaff, PermPayroll}
+	PermMarketingView, PermMarketingManage, PermFinanceView, PermFinanceManage, PermDelete, PermSystem, PermAudit, PermStaff, PermPayroll, PermIdeas}
 
 type staffRole struct {
 	Key         string `json:"key"`
@@ -48,7 +49,7 @@ type staffRole struct {
 var staffRoles = []staffRole{
 	{"owner", "Owner", "Everything, including adding and removing staff.", allPerms},
 	{"admin", "Admin", "Runs the whole business day to day. Everything except managing staff.",
-		without(without(allPerms, PermStaff), PermPayroll)},
+		without(without(without(allPerms, PermStaff), PermPayroll), PermIdeas)},
 	{"moderator", "Moderator", "Reviews homes, checks IDs, handles reports, scam alerts, stories and vendors.",
 		[]perm{PermOverview, PermUsersView, PermUsersManage, PermListings, PermModeration, PermVendors}},
 	{"support", "Support", "Helps users: sees profiles and handles reports. Can't change accounts or money.",
@@ -104,6 +105,10 @@ var routePerms = map[string]perm{
 	"PUT /admin/agents/{user_id}/areas":              PermMarketingManage,
 	"GET /admin/agents/coverage":                     PermMarketingView,
 	"POST /admin/agents/{user_id}/paid":              PermFinanceManage,
+	"GET /admin/ideas":                               PermIdeas,
+	"POST /admin/ideas":                              PermIdeas,
+	"PATCH /admin/ideas/{id}":                        PermIdeas,
+	"DELETE /admin/ideas/{id}":                       PermIdeas,
 	"GET /admin/payroll/staff":                       PermPayroll,
 	"PUT /admin/payroll/staff/{user_id}":             PermPayroll,
 	"GET /admin/payroll/runs":                        PermPayroll,
