@@ -148,7 +148,7 @@ func (s *Server) weeklyPosts(ctx context.Context, now time.Time) ([]socialPost, 
 		p.Platform = clipText(p.Platform, 30)
 		p.ImagePrompt = clipText(p.ImagePrompt, 300)
 		if p.Text != "" && len(posts) < 7 {
-			posts = append(posts, p)
+			posts = append(posts, withDownloadLinks(p))
 		}
 	}
 	if len(posts) == 0 {
@@ -159,7 +159,7 @@ func (s *Server) weeklyPosts(ctx context.Context, now time.Time) ([]socialPost, 
 
 const weeklyPostsPrompt = `You are the marketing writer for Cribby (www.cribby.space), a free app that helps students in Africa (Nigeria, Ghana, Kenya, South Africa and more) find checked off-campus homes and roommates, warns them about housing scams, and lets landlords post rooms free.
 
-Write 7 posts for the coming week, one per day: mix WhatsApp status, Facebook/Instagram and X. Use a warm student tone that fits the country of each home (neutral if posts are general), a few emojis, and end each with a www.cribby.space link (for a home: www.cribby.space/listings/ID).
+Write 7 posts for the coming week, one per day: mix WhatsApp status, Facebook/Instagram and X. Use a warm student tone that fits the country of each home (neutral if posts are general), a few emojis, and end each with a call to action to download the app (for a post about one home, also include that home's link www.cribby.space/listings/ID). Do NOT write the general website, App Store or Google Play links yourself: they are added under your post automatically.
 
 Rules:
 - Use only the facts given. Never invent prices, places, amenities or numbers of homes or users. Prices are per person, per month or per year as each home says.

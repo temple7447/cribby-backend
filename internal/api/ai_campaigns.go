@@ -73,10 +73,28 @@ FACTS: apply at www.cribby.space/agents; applications are reviewed and approved 
 	},
 }
 
+// Where people download Cribby. Every post the AI writes for sharing ends with these, added by the server so the
+// links are always exact (the model is told not to write them itself).
+const (
+	siteURL     = "www.cribby.space"
+	appStoreURL = "https://apps.apple.com/app/id6805274354"
+	playURL     = "https://play.google.com/store/apps/details?id=app.cribby.cribby"
+)
+
+// withDownloadLinks adds the website, App Store and Google Play links to the end of a post. TikTok scripts are
+// spoken, so they are left alone. Adding twice does nothing.
+func withDownloadLinks(sp socialPost) socialPost {
+	if strings.EqualFold(sp.Platform, "tiktok") || strings.Contains(sp.Text, playURL) {
+		return sp
+	}
+	sp.Text = strings.TrimSpace(sp.Text) + "\n\n📲 Get the Cribby app:\n🍎 iPhone: " + appStoreURL + "\n🤖 Android: " + playURL + "\n🌐 Website: " + siteURL
+	return sp
+}
+
 // campaignPrompt is shared by every campaign.
 const campaignPrompt = `You are the marketing writer for Cribby (www.cribby.space), a free app that helps students in Africa (Nigeria first) find checked off-campus homes and roommates, warns about housing scams, lets landlords post rooms free, and has a marketplace where students sell or give away things.
 
-Write {N} different posts for the platform given, each with a different angle and opening line. Use a warm, lively student voice with a few emojis (a little local flavour is welcome, never offensive). Make people want to act: say clearly what they can DO and what they can EARN or SAVE. End each post with a link: www.cribby.space (or www.cribby.space/agents for the agents campaign).
+Write {N} different posts for the platform given, each with a different angle and opening line. Use a warm, lively student voice with a few emojis (a little local flavour is welcome, never offensive). Make people want to act: say clearly what they can DO and what they can EARN or SAVE. End each post with a clear call to action to download the app (for the agents campaign, to apply at www.cribby.space/agents). Do NOT write the website, App Store or Google Play links yourself: they are added under your post automatically.
 
 Rules:
 - Use only the facts given. Never invent prices, numbers of users, places, partners or results. Never promise that everyone earns; say what the conditions are.
@@ -170,7 +188,7 @@ func (s *Server) adminCampaignPosts(w http.ResponseWriter, r *http.Request) erro
 		sp.Text, sp.Title = clipText(sp.Text, 1500), clipText(sp.Title, 80)
 		sp.Platform, sp.ImagePrompt = clipText(sp.Platform, 30), clipText(sp.ImagePrompt, 300)
 		if sp.Text != "" && len(posts) < p.Count {
-			posts = append(posts, sp)
+			posts = append(posts, withDownloadLinks(sp))
 		}
 	}
 	if len(posts) == 0 {
