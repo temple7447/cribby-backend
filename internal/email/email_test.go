@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func fakeResend(t *testing.T, status int) (*Resend, *[]map[string]any, *string) {
@@ -266,5 +267,40 @@ func TestMarketingEmailHasUnsubscribeEverywhereAndEscapesText(t *testing.T) {
 	c := MarketingEmail("Deal", "Body text that is long enough.", "Go now", "https://x.example/a", "https://u.example")
 	if !strings.Contains(c.HTML, "Go now") || !strings.Contains(c.HTML, "https://x.example/a") {
 		t.Error("custom button missing")
+	}
+}
+
+func TestEveryEmailGetsTheSeasonRibbonOnlyInSeason(t *testing.T) {
+	defer func() { now = time.Now }()
+	all := func() map[string]Message {
+		return map[string]Message{
+			"verify":   VerificationEmail("123456", 30),
+			"reset":    PasswordResetEmail("123456", 30),
+			"booking":  BookingRequestEmail("Ada", "Flat", "2027-01-10"),
+			"decision": BookingDecisionEmail("Flat", "approved"),
+			"owner":    OwnerBookingRequestEmail("Ada", "Flat", "2027-01-10"),
+			"message":  NewMessageEmail(true, "Ada", "Flat", "hi"),
+			"roommate": RoommateMessageEmail("Ada", "hi"),
+			"landlord": LandlordVerificationEmail(true, ""),
+			"order":    OrderEmail("Order", "intro", "item", "note"),
+			"alert":    SearchAlertEmail("Lekki", []string{"A"}, 1),
+			"market":   MarketingEmail("Hello", "Body text that is long enough.", "", "", "https://u.example"),
+		}
+	}
+	now = func() time.Time { return time.Date(2026, time.December, 26, 12, 0, 0, 0, time.UTC) }
+	for name, m := range all() {
+		if !strings.Contains(m.HTML, "Merry Christmas and a Happy New Year from the Cribby team") || !strings.Contains(m.Text, "Merry Christmas") {
+			t.Errorf("%s: no Christmas ribbon", name)
+		}
+	}
+	now = func() time.Time { return time.Date(2027, time.January, 2, 12, 0, 0, 0, time.UTC) }
+	if m := VerificationEmail("123456", 30); !strings.Contains(m.HTML, "Happy New Year from the Cribby team") || strings.Contains(m.HTML, "Merry Christmas") {
+		t.Error("new year ribbon wrong")
+	}
+	now = func() time.Time { return time.Date(2027, time.March, 2, 12, 0, 0, 0, time.UTC) }
+	for name, m := range all() {
+		if strings.Contains(m.HTML, "Cribby team") || strings.Contains(m.Text, "Cribby team") {
+			t.Errorf("%s: ribbon outside the season", name)
+		}
 	}
 }

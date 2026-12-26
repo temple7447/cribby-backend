@@ -51,6 +51,7 @@ type view struct {
 	Emoji     string
 	Band      template.CSS // hero band colour
 	Title     string
+	Festive   string // a seasonal greeting shown in a ribbon on every email while a celebration is on
 	Intro     string
 	Paras     []string // more body paragraphs after Intro (marketing mail)
 	Unsub     string   // marketing mail: the one-click unsubscribe link
@@ -71,9 +72,26 @@ type view struct {
 	Font, BodyFont                     template.CSS
 }
 
+// now is the clock the seasonal ribbon reads; tests replace it.
+var now = time.Now
+
+// festiveGreeting is the season's greeting from 15 December to 5 January (West Africa Time), otherwise empty.
+// It only adds a ribbon; the base design of every email stays the same the rest of the year.
+func festiveGreeting(t time.Time) string {
+	t = t.In(time.FixedZone("WAT", 3600))
+	switch {
+	case t.Month() == time.December && t.Day() >= 15:
+		return "Merry Christmas and a Happy New Year from the Cribby team"
+	case t.Month() == time.January && t.Day() <= 5:
+		return "Happy New Year from the Cribby team"
+	}
+	return ""
+}
+
 func newView() view {
 	return view{
-		Logo: logoURL, Support: supportURL, Privacy: privacyURL, Website: websiteURL,
+		Festive: festiveGreeting(now()),
+		Logo:    logoURL, Support: supportURL, Privacy: privacyURL, Website: websiteURL,
 		Coral: brandCoral, Violet: brandViolet, Sunshine: brandSunshine, Mint: brandMint, Ink: brandInk,
 		Font: fontStack, BodyFont: bodyFontSet,
 	}
@@ -108,6 +126,7 @@ var layout = template.Must(template.New("email").Parse(`<!DOCTYPE html>
   <tr><td style="background:{{.Ink}};border-radius:22px;padding:0 6px 6px 0;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border:2px solid {{.Ink}};border-radius:20px;overflow:hidden;">
 
+      {{if .Festive}}<tr><td align="center" style="background:#E5484D;border-bottom:2px solid {{.Ink}};padding:9px 14px;font-family:{{.BodyFont}};font-size:13px;line-height:18px;font-weight:700;color:#FFFFFF;">&#127876; {{.Festive}} &#127873;</td></tr>{{end}}
       <!-- hero band -->
       <tr><td align="center" style="background:{{.Band}};padding:30px 24px 26px;border-bottom:2px solid {{.Ink}};">
         <div style="font-size:46px;line-height:52px;">{{.Emoji}}</div>
@@ -116,7 +135,7 @@ var layout = template.Must(template.New("email").Parse(`<!DOCTYPE html>
 
       <tr><td style="padding:28px 20px 8px;font-family:{{.BodyFont}};font-size:16px;line-height:25px;color:{{.Ink}};">
         {{if .Intro}}<p style="margin:0 0 20px;">{{.Intro}}</p>{{end}}
-        {{range .Paras}}<p style="margin:0 0 20px;">{{.}}</p>{{end}}
+        {{range .Paras}}<p style="margin:0 0 20px;white-space:pre-line;">{{.}}</p>{{end}}
 
         {{if .Code}}
         <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:6px auto 12px;"><tr>
@@ -213,6 +232,9 @@ func plainText(v view) string {
 	}
 	if v.Outro != "" {
 		b.WriteString(v.Outro + "\n\n")
+	}
+	if v.Festive != "" {
+		b.WriteString("** " + v.Festive + " **\n\n")
 	}
 	b.WriteString("--\nCribby · student housing & roommates\n" + v.Website + "\nHelp: " + v.Support + "\n")
 	if v.Reason != "" {
