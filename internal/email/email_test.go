@@ -246,3 +246,25 @@ func TestSearchAlertEmailNamesTheHomesAndEscapesText(t *testing.T) {
 		t.Fatalf("subject: %q", one.Subject)
 	}
 }
+
+func TestMarketingEmailHasUnsubscribeEverywhereAndEscapesText(t *testing.T) {
+	m := MarketingEmail("New <year>", "First paragraph.\n\nSecond <b>paragraph</b>.", "", "", "https://api.example/unsubscribe?u=1&t=abc")
+	for _, want := range []string{"unsubscribe?u=1&amp;t=abc", "Open Cribby", "First paragraph.", "Second &lt;b&gt;paragraph"} {
+		if !strings.Contains(m.HTML, want) {
+			t.Errorf("html missing %q", want)
+		}
+	}
+	if strings.Contains(m.HTML, "<b>paragraph") {
+		t.Error("body text was not escaped")
+	}
+	if !strings.Contains(m.Text, "Unsubscribe: https://api.example/unsubscribe?u=1&t=abc") || !strings.Contains(m.Text, "Second <b>paragraph</b>.") {
+		t.Errorf("text: %q", m.Text)
+	}
+	if m.Headers["List-Unsubscribe"] != "<https://api.example/unsubscribe?u=1&t=abc>" || m.Headers["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" {
+		t.Errorf("headers: %v", m.Headers)
+	}
+	c := MarketingEmail("Deal", "Body text that is long enough.", "Go now", "https://x.example/a", "https://u.example")
+	if !strings.Contains(c.HTML, "Go now") || !strings.Contains(c.HTML, "https://x.example/a") {
+		t.Error("custom button missing")
+	}
+}

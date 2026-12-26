@@ -660,6 +660,19 @@ var goMigrations = []struct {
 			PRIMARY KEY (visitor, day))`,
 		`CREATE INDEX ix_visitor_days_day ON visitor_days (day, platform)`,
 	}},
+	// Email marketing: campaigns the team writes, who each one reached, and people who unsubscribed.
+	{"054_email_marketing", []string{
+		`ALTER TABLE users ADD COLUMN marketing_opt_out BOOLEAN NOT NULL DEFAULT FALSE`,
+		`CREATE TABLE email_campaigns (
+			id {PK}, subject VARCHAR(150) NOT NULL, body TEXT NOT NULL, button VARCHAR(40) NOT NULL DEFAULT '',
+			button_url VARCHAR(300) NOT NULL DEFAULT '', audience VARCHAR(12) NOT NULL, status VARCHAR(10) NOT NULL,
+			total INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
+			created_by INTEGER NOT NULL, created_at {TS} NOT NULL, started_at {TS}, finished_at {TS})`,
+		`CREATE TABLE email_campaign_sends (
+			campaign_id INTEGER NOT NULL, user_id INTEGER NOT NULL, ok BOOLEAN NOT NULL, sent_at {TS} NOT NULL,
+			PRIMARY KEY (campaign_id, user_id))`,
+		`CREATE INDEX ix_email_sends_day ON email_campaign_sends (sent_at)`,
+	}},
 	// The owner's ideas list: things to build later, kept in order and moved from Idea to Next to Building to Shipped.
 	{"052_ideas", []string{
 		`CREATE TABLE ideas (

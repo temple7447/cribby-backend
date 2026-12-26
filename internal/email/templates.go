@@ -38,6 +38,8 @@ type Message struct {
 	Subject string
 	HTML    string
 	Text    string
+	// Headers are extra mail headers (List-Unsubscribe for marketing mail).
+	Headers map[string]string
 }
 
 type kv struct{ Label, Value string }
@@ -50,6 +52,8 @@ type view struct {
 	Band      template.CSS // hero band colour
 	Title     string
 	Intro     string
+	Paras     []string // more body paragraphs after Intro (marketing mail)
+	Unsub     string   // marketing mail: the one-click unsubscribe link
 	Code      []string // one entry per digit
 	CodeNote  string   // e.g. "Expires in 30 minutes."
 	Rows      []kv
@@ -112,6 +116,7 @@ var layout = template.Must(template.New("email").Parse(`<!DOCTYPE html>
 
       <tr><td style="padding:28px 20px 8px;font-family:{{.BodyFont}};font-size:16px;line-height:25px;color:{{.Ink}};">
         {{if .Intro}}<p style="margin:0 0 20px;">{{.Intro}}</p>{{end}}
+        {{range .Paras}}<p style="margin:0 0 20px;">{{.}}</p>{{end}}
 
         {{if .Code}}
         <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:6px auto 12px;"><tr>
@@ -158,7 +163,7 @@ var layout = template.Must(template.New("email").Parse(`<!DOCTYPE html>
   <tr><td align="center" style="padding:22px 12px 0;font-family:{{.BodyFont}};font-size:12px;line-height:19px;color:#8A8A9C;">
     {{if .Reason}}{{.Reason}}<br>{{end}}
     <a href="{{.Website}}" style="color:#8A8A9C;text-decoration:underline;">Cribby</a> &middot; student housing &amp; roommates<br>
-    <a href="{{.Support}}" style="color:#8A8A9C;text-decoration:underline;">Help &amp; support</a> &middot; <a href="{{.Privacy}}" style="color:#8A8A9C;text-decoration:underline;">Privacy</a>
+    <a href="{{.Support}}" style="color:#8A8A9C;text-decoration:underline;">Help &amp; support</a> &middot; <a href="{{.Privacy}}" style="color:#8A8A9C;text-decoration:underline;">Privacy</a>{{if .Unsub}} &middot; <a href="{{.Unsub}}" style="color:#8A8A9C;text-decoration:underline;">Unsubscribe</a>{{end}}
   </td></tr>
   </table>
 
@@ -183,6 +188,9 @@ func plainText(v view) string {
 	b.WriteString(v.Title + "\n\n")
 	if v.Intro != "" {
 		b.WriteString(v.Intro + "\n\n")
+	}
+	for _, p := range v.Paras {
+		b.WriteString(p + "\n\n")
 	}
 	if len(v.Code) > 0 {
 		b.WriteString("    " + strings.Join(v.Code, " ") + "\n")
@@ -209,6 +217,9 @@ func plainText(v view) string {
 	b.WriteString("--\nCribby · student housing & roommates\n" + v.Website + "\nHelp: " + v.Support + "\n")
 	if v.Reason != "" {
 		b.WriteString(v.Reason + "\n")
+	}
+	if v.Unsub != "" {
+		b.WriteString("Unsubscribe: " + v.Unsub + "\n")
 	}
 	return b.String()
 }
@@ -437,3 +448,36 @@ func SearchAlertEmail(searchName string, titles []string, total int) Message {
 }
 
 func itoaEmail(n int) string { return strconv.Itoa(n) }
+
+// MarketingEmail is a message the Cribby team wrote to many people. body is plain text; a blank line starts a new
+// paragraph. Every one carries an unsubscribe link, in the footer and as a mail header.
+func MarketingEmail(subject, body, button, buttonURL, unsubURL string) Message {
+	v := newView()
+	v.Subject = subject
+	v.Emoji, v.Band = "🏠", brandSunshine
+	v.Title = subject
+	var paras []string
+	for _, p := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			paras = append(paras, p)
+		}
+	}
+	if len(paras) > 0 {
+		v.Preheader = clip(paras[0], 100)
+		v.Intro, paras = paras[0], paras[1:]
+	}
+	v.Paras = paras
+	if button != "" && buttonURL != "" {
+		v.Button, v.ButtonURL = button, buttonURL
+	} else {
+		v.Button, v.ButtonURL = "Open Cribby", websiteURL
+	}
+	v.Reason = "You're receiving this because you have a Cribby account."
+	v.Unsub = unsubURL
+	m := render(v)
+	m.Headers = map[string]string{
+		"List-Unsubscribe":      "<" + unsubURL + ">",
+		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+	}
+	return m
+}

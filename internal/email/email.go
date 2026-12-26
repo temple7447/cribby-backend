@@ -32,6 +32,8 @@ type Sender interface {
 	SendOrderUpdate(ctx context.Context, to, title, intro, item, callout string) error
 	// SendSearchAlert tells a student that new homes match a search they saved.
 	SendSearchAlert(ctx context.Context, to, searchName string, titles []string, total int) error
+	// SendMarketing sends one marketing email the team wrote (it carries an unsubscribe link).
+	SendMarketing(ctx context.Context, to, subject, body, button, buttonURL, unsubURL string) error
 }
 
 type Resend struct {
@@ -62,9 +64,13 @@ func (r *Resend) send(ctx context.Context, to string, m Message, logCode string)
 		}
 		return nil
 	}
-	payload, _ := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"from": r.From, "to": []string{to}, "subject": m.Subject, "html": m.HTML, "text": m.Text,
-	})
+	}
+	if len(m.Headers) > 0 {
+		fields["headers"] = m.Headers
+	}
+	payload, _ := json.Marshal(fields)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return err
@@ -119,6 +125,10 @@ func (r *Resend) SendLandlordVerification(ctx context.Context, to string, approv
 
 func (r *Resend) SendSearchAlert(ctx context.Context, to, searchName string, titles []string, total int) error {
 	return r.send(ctx, to, SearchAlertEmail(searchName, titles, total), "")
+}
+
+func (r *Resend) SendMarketing(ctx context.Context, to, subject, body, button, buttonURL, unsubURL string) error {
+	return r.send(ctx, to, MarketingEmail(subject, body, button, buttonURL, unsubURL), "")
 }
 
 func (r *Resend) SendOrderUpdate(ctx context.Context, to, title, intro, item, callout string) error {

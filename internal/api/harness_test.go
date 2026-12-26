@@ -39,6 +39,8 @@ type fakeMail struct {
 	mu               sync.Mutex
 	orderUpdates     [][2]string
 	searchAlerts     []sentAlert
+	marketing        []sentMarketing
+	failMarketingTo  string
 	verifications    []sentCode
 	resets           []sentCode
 	bookingRequests  []string    // admin emails
@@ -79,6 +81,18 @@ func (f *fakeMail) SendSearchAlert(_ context.Context, to, name string, titles []
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.searchAlerts = append(f.searchAlerts, sentAlert{to, name, titles, total})
+	return nil
+}
+
+type sentMarketing struct{ To, Subject, Body, Unsub string }
+
+func (f *fakeMail) SendMarketing(_ context.Context, to, subject, body, _, _, unsub string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failMarketingTo == to {
+		return fmt.Errorf("boom")
+	}
+	f.marketing = append(f.marketing, sentMarketing{to, subject, body, unsub})
 	return nil
 }
 

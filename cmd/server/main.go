@@ -89,6 +89,7 @@ func main() {
 	defer stop()
 	go srv.RunOrderSweeper(ctx)
 	go srv.RunSearchAlerts(ctx)
+	go srv.RunEmailCampaigns(ctx)
 	go srv.RunWeeklySummary(ctx)
 	go srv.RunWeeklyPosts(ctx)
 	go srv.RunAgentRewards(ctx)
