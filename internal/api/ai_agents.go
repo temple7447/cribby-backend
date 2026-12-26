@@ -126,7 +126,7 @@ func (s *Server) weeklyPosts(ctx context.Context, now time.Time) ([]socialPost, 
 	}
 	parsed := false
 	for attempt := 0; attempt < 2 && !parsed; attempt++ {
-		raw, err := s.assistant.Chat(ctx, []ai.Message{{Role: "system", Content: weeklyPostsPrompt}, {Role: "user", Content: data(b.String())}})
+		raw, err := s.assistant.Chat(ctx, []ai.Message{{Role: "system", Content: weeklyPostsPrompt + seasonNote(time.Now())}, {Role: "user", Content: data(b.String())}})
 		if err != nil {
 			return nil, err
 		}

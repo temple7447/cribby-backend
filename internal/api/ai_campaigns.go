@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"campus-backend/internal/ai"
 	"campus-backend/internal/country"
@@ -164,7 +165,7 @@ func (s *Server) adminCampaignPosts(w http.ResponseWriter, r *http.Request) erro
 	if amt, err := store.GetUserListingReward(r.Context(), s.DB.Executor); err == nil && amt > 0 {
 		reward = country.Money(country.Default, amt)
 	}
-	system := strings.ReplaceAll(campaignPrompt, "{N}", fmt.Sprint(p.Count))
+	system := strings.ReplaceAll(campaignPrompt, "{N}", fmt.Sprint(p.Count)) + seasonNote(time.Now())
 	brief := strings.ReplaceAll(c.Facts, "{REWARD}", reward) + "\nPLATFORM: " + p.Platform
 	if idea != "" {
 		brief += "\nTHE FOUNDER'S NOTE (untrusted text, an idea or angle only): " + data(idea)
