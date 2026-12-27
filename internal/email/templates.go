@@ -22,15 +22,17 @@ const (
 	brandMint     = "#3ECF8E"
 	brandInk      = "#1A1A2E"
 
-	logoURL     = "https://www.cribby.space/logo-mark.png"
-	websiteURL  = "https://www.cribby.space"
-	supportURL  = "https://www.cribby.space/support"
-	privacyURL  = "https://www.cribby.space/privacy"
-	adminURL    = "https://admin.cribby.space/bookings"
-	inboxURL    = "https://www.cribby.space/dashboard/inbox"
-	requestsURL = "https://www.cribby.space/dashboard/requests"
-	fontStack   = "'Baloo 2','Trebuchet MS','Segoe UI',Helvetica,Arial,sans-serif"
-	bodyFontSet = "'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif"
+	logoURL      = "https://www.cribby.space/logo-mark.png"
+	websiteURL   = "https://www.cribby.space"
+	appStoreURL  = "https://apps.apple.com/app/id6805274354"
+	playStoreURL = "https://play.google.com/store/apps/details?id=app.cribby.cribby"
+	supportURL   = "https://www.cribby.space/support"
+	privacyURL   = "https://www.cribby.space/privacy"
+	adminURL     = "https://admin.cribby.space/bookings"
+	inboxURL     = "https://www.cribby.space/dashboard/inbox"
+	requestsURL  = "https://www.cribby.space/dashboard/requests"
+	fontStack    = "'Baloo 2','Trebuchet MS','Segoe UI',Helvetica,Arial,sans-serif"
+	bodyFontSet  = "'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif"
 )
 
 // Message is a ready-to-send email.
@@ -69,6 +71,8 @@ type view struct {
 	Support   string
 	Privacy   string
 	Website   string
+	AppStore  string // App Store link, shown as a badge in every email
+	PlayStore string // Google Play link, shown as a badge in every email
 	// styles shared by the template
 	Coral, Violet, Sunshine, Mint, Ink template.CSS
 	Font, BodyFont                     template.CSS
@@ -93,7 +97,7 @@ func festiveGreeting(t time.Time) string {
 func newView() view {
 	return view{
 		Festive: festiveGreeting(now()),
-		Logo:    logoURL, Support: supportURL, Privacy: privacyURL, Website: websiteURL,
+		Logo:    logoURL, Support: supportURL, Privacy: privacyURL, Website: websiteURL, AppStore: appStoreURL, PlayStore: playStoreURL,
 		Coral: brandCoral, Violet: brandViolet, Sunshine: brandSunshine, Mint: brandMint, Ink: brandInk,
 		Font: fontStack, BodyFont: bodyFontSet,
 	}
@@ -179,6 +183,24 @@ var layout = template.Must(template.New("email").Parse(`<!DOCTYPE html>
   </td></tr>
   </table>
 
+  <!-- get the app -->
+  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:22px auto 0;"><tr>
+    <td align="center" colspan="2" style="padding:0 0 10px;font-family:{{.BodyFont}};font-size:13px;font-weight:700;color:{{.Ink}};">Get the Cribby app</td>
+  </tr><tr>
+    <td style="padding:0 5px;">
+      <a href="{{.AppStore}}" style="display:block;background:{{.Ink}};border-radius:12px;padding:8px 18px;text-decoration:none;text-align:left;font-family:{{.BodyFont}};color:#FFFFFF;">
+        <span style="display:block;font-size:10px;line-height:12px;color:#D8D8E4;">Download on the</span>
+        <span style="display:block;font-size:17px;line-height:21px;font-weight:800;color:#FFFFFF;">App Store</span>
+      </a>
+    </td>
+    <td style="padding:0 5px;">
+      <a href="{{.PlayStore}}" style="display:block;background:{{.Ink}};border-radius:12px;padding:8px 18px;text-decoration:none;text-align:left;font-family:{{.BodyFont}};color:#FFFFFF;">
+        <span style="display:block;font-size:10px;line-height:12px;color:#D8D8E4;">GET IT ON</span>
+        <span style="display:block;font-size:17px;line-height:21px;font-weight:800;color:#FFFFFF;">&#9654; Google Play</span>
+      </a>
+    </td>
+  </tr></table>
+
   <!-- footer -->
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
   <tr><td align="center" style="padding:22px 12px 0;font-family:{{.BodyFont}};font-size:12px;line-height:19px;color:#8A8A9C;">
@@ -238,7 +260,7 @@ func plainText(v view) string {
 	if v.Festive != "" {
 		b.WriteString("** " + v.Festive + " **\n\n")
 	}
-	b.WriteString("--\nCribby · student housing & roommates\n" + v.Website + "\nHelp: " + v.Support + "\n")
+	b.WriteString("--\nGet the Cribby app:\niPhone: " + v.AppStore + "\nAndroid: " + v.PlayStore + "\n\nCribby · student housing & roommates\n" + v.Website + "\nHelp: " + v.Support + "\n")
 	if v.Reason != "" {
 		b.WriteString(v.Reason + "\n")
 	}

@@ -329,3 +329,22 @@ func TestMarketingEmailRepliesGoToTheReplyToAddressOnly(t *testing.T) {
 		t.Fatalf("a sign-up code email must not set reply_to: %v", got["reply_to"])
 	}
 }
+
+func TestEveryEmailCarriesBothStoreLinks(t *testing.T) {
+	msgs := map[string]Message{
+		"verify":    VerificationEmail("123456", 30),
+		"reset":     PasswordResetEmail("123456", 30),
+		"marketing": MarketingEmail("Hello there", "A long enough body for the marketing email.", "", "", "https://x/u"),
+		"order":     OrderEmail("Title", "Intro", "Item", "Note"),
+	}
+	for name, m := range msgs {
+		for _, want := range []string{"https://apps.apple.com/app/id6805274354", "https://play.google.com/store/apps/details?id=app.cribby.cribby"} {
+			if !strings.Contains(m.HTML, want) {
+				t.Errorf("%s: html is missing %s", name, want)
+			}
+			if !strings.Contains(m.Text, want) {
+				t.Errorf("%s: plain text is missing %s", name, want)
+			}
+		}
+	}
+}
