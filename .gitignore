@@ -14,3 +14,7 @@
 cribby-backup-*
 *.dump
 *.sqlite
+
+# Live settings for the Contabo server (secrets)
+contabo.env
+deploy/contabo/server.conf

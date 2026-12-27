@@ -89,12 +89,18 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go srv.RunOrderSweeper(ctx)
-	go srv.RunSearchAlerts(ctx)
-	go srv.RunEmailCampaigns(ctx)
-	go srv.RunWeeklySummary(ctx)
-	go srv.RunWeeklyPosts(ctx)
-	go srv.RunAgentRewards(ctx)
+	// BACKGROUND_JOBS=off lets a second copy run against the same database
+	// without sending the timed emails twice.
+	if os.Getenv("BACKGROUND_JOBS") == "off" {
+		log.Warn("background jobs are off")
+	} else {
+		go srv.RunOrderSweeper(ctx)
+		go srv.RunSearchAlerts(ctx)
+		go srv.RunEmailCampaigns(ctx)
+		go srv.RunWeeklySummary(ctx)
+		go srv.RunWeeklyPosts(ctx)
+		go srv.RunAgentRewards(ctx)
+	}
 	go func() {
 		log.Info("listening", "addr", httpSrv.Addr)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
