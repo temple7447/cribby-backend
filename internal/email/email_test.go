@@ -304,3 +304,28 @@ func TestEveryEmailGetsTheSeasonRibbonOnlyInSeason(t *testing.T) {
 		}
 	}
 }
+
+func TestMarketingEmailRepliesGoToTheReplyToAddressOnly(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+	}))
+	defer srv.Close()
+	r := NewResend("key", "Cribby <no-reply@cribby.space>", 10, 10)
+	r.Endpoint = srv.URL
+	r.MarketingReplyTo = "Cribby <hello@cribby.space>"
+
+	if err := r.SendMarketing(context.Background(), "a@b.co", "Hi there", "Hello everyone, welcome to the new year.", "", "", "https://x/u"); err != nil {
+		t.Fatal(err)
+	}
+	if got["reply_to"] != "Cribby <hello@cribby.space>" {
+		t.Fatalf("marketing reply_to = %v", got["reply_to"])
+	}
+	got = nil
+	if err := r.SendVerification(context.Background(), "a@b.co", "123456"); err != nil {
+		t.Fatal(err)
+	}
+	if _, has := got["reply_to"]; has {
+		t.Fatalf("a sign-up code email must not set reply_to: %v", got["reply_to"])
+	}
+}

@@ -33,7 +33,8 @@ type Settings struct {
 	BackendCORSOrigins         []string
 	ResendAPIKey               string
 	EmailFrom                  string
-	MarketingEmailsPerDay      int // marketing emails sent a day; Resend's free plan allows about 100 in total, codes included
+	MarketingReplyTo           string // replies to marketing emails go here
+	MarketingEmailsPerDay      int    // marketing emails sent a day; Resend's free plan allows about 100 in total, codes included
 	EmailVerifyExpireMinutes   int
 	EmailVerifyCooldownSeconds int
 	PasswordResetExpireMinutes int
@@ -107,6 +108,7 @@ func Load() *Settings {
 
 		ResendAPIKey:               str("RESEND_API_KEY", ""),
 		EmailFrom:                  str("EMAIL_FROM", "Cribby <onboarding@resend.dev>"),
+		MarketingReplyTo:           str("MARKETING_REPLY_TO", "Cribby <hello@cribby.space>"),
 		MarketingEmailsPerDay:      integer("MARKETING_EMAILS_PER_DAY", 60),
 		EmailVerifyExpireMinutes:   integer("EMAIL_VERIFICATION_TOKEN_EXPIRE_MINUTES", 30),
 		EmailVerifyCooldownSeconds: integer("EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS", 60),

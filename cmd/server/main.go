@@ -67,8 +67,10 @@ func main() {
 	if cfg.SecretKey == "change-me-in-production" {
 		log.Warn("SECRET_KEY is the insecure default — set it before deploying")
 	}
+	mailer := email.NewResend(cfg.ResendAPIKey, cfg.EmailFrom, cfg.EmailVerifyExpireMinutes, cfg.PasswordResetExpireMinutes)
+	mailer.MarketingReplyTo = cfg.MarketingReplyTo
 	srv := api.New(cfg, database,
-		email.NewResend(cfg.ResendAPIKey, cfg.EmailFrom, cfg.EmailVerifyExpireMinutes, cfg.PasswordResetExpireMinutes),
+		mailer,
 		storage.NewCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret),
 		google.New(cfg.GoogleMapsAPIKey),
 		withAILog(ai.New(cfg.OpenRouterAPIKey, cfg.OpenRouterModel, cfg.OpenRouterReasoning).WithFallback(strings.Split(cfg.OpenRouterFallbackModel, ",")...).WithExtraProvider("edenai/"+cfg.EdenAIChatModel, "https://api.edenai.run/v3/chat/completions", cfg.EdenAIAPIKey, cfg.EdenAIChatModel), log),

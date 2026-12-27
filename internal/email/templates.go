@@ -40,6 +40,8 @@ type Message struct {
 	Text    string
 	// Headers are extra mail headers (List-Unsubscribe for marketing mail).
 	Headers map[string]string
+	// ReplyTo is where a reply goes when it should not go to the From address.
+	ReplyTo string
 }
 
 type kv struct{ Label, Value string }

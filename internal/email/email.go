@@ -39,6 +39,7 @@ type Sender interface {
 type Resend struct {
 	APIKey, From                            string
 	VerifyExpiryMinutes, ResetExpiryMinutes int
+	MarketingReplyTo                        string // where replies to marketing emails go (empty: Resend's default, the From address)
 	Endpoint                                string // overridable for tests
 	Client                                  *http.Client
 }
@@ -69,6 +70,9 @@ func (r *Resend) send(ctx context.Context, to string, m Message, logCode string)
 	}
 	if len(m.Headers) > 0 {
 		fields["headers"] = m.Headers
+	}
+	if m.ReplyTo != "" {
+		fields["reply_to"] = m.ReplyTo
 	}
 	payload, _ := json.Marshal(fields)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, bytes.NewReader(payload))
@@ -128,7 +132,9 @@ func (r *Resend) SendSearchAlert(ctx context.Context, to, searchName string, tit
 }
 
 func (r *Resend) SendMarketing(ctx context.Context, to, subject, body, button, buttonURL, unsubURL string) error {
-	return r.send(ctx, to, MarketingEmail(subject, body, button, buttonURL, unsubURL), "")
+	m := MarketingEmail(subject, body, button, buttonURL, unsubURL)
+	m.ReplyTo = r.MarketingReplyTo
+	return r.send(ctx, to, m, "")
 }
 
 func (r *Resend) SendOrderUpdate(ctx context.Context, to, title, intro, item, callout string) error {
