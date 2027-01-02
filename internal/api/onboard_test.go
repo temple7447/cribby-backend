@@ -16,7 +16,7 @@ func TestAIListingExtractFillsTheFormAndKeepsThePhonePrivate(t *testing.T) {
 	e.expect(403, "POST", "/admin/listings/onboard", mod, obj{"title": "Sneaky home"})
 	e.expect(422, "POST", "/admin/ai/listing-extract", admin, obj{"text": "   "})
 
-	e.ai.reply = `{"title":"New 1 bedroom flat at Golden Empire","type":"self-contained","rent":650000,"rent_period":"yearly","people":-2,"inspection_fee":5000,"bedrooms":1,"amenities":["balcony","Helipad"],"water":"lots","power":"most_of_day","address":"Golden Empire, Umuchima","description":"A new one bedroom flat upstairs. Call 08031234567.","check":["850k or 650k?"]}`
+	e.ai.reply = `{"title":"New 1 bedroom flat at Golden Empire","type":"self-contained","rent":650000,"first_year":850000,"rent_period":"yearly","people":-2,"inspection_fee":5000,"bedrooms":1,"amenities":["balcony","Helipad"],"water":"lots","power":"most_of_day","address":"Golden Empire, Umuchima","description":"A new one bedroom flat upstairs. Call 08031234567.","check":["850k or 650k?"]}`
 	out := e.expect(200, "POST", "/admin/ai/listing-extract", admin, obj{
 		"text":  "Virgin 1 bedroom flat\n850k to pay 650k yearly\nCall 0803 123 4567",
 		"types": []string{"Self-contained", "Flat"}, "amenities": []string{"Balcony", "Water"},
@@ -29,7 +29,10 @@ func TestAIListingExtractFillsTheFormAndKeepsThePhonePrivate(t *testing.T) {
 		out["people"].(float64) != 0 || out["water"] != "" || len(list(out["amenities"])) != 1 {
 		t.Fatalf("extract: %v", out)
 	}
-	if strings.Contains(out["description"].(string), "0803") || len(list(out["check"])) != 2 {
+	if !strings.HasPrefix(out["description"].(string), "First year: ₦850,000. From the second year: ₦650,000 a year.") {
+		t.Fatalf("the first year's price must lead the description: %v", out["description"])
+	}
+	if strings.Contains(out["description"].(string), "0803") || len(list(out["check"])) != 3 {
 		t.Fatalf("no phone in the description, and the inspection fee is flagged: %v", out)
 	}
 }
