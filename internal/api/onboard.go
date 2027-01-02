@@ -94,6 +94,7 @@ func (s *Server) adminAIListingExtract(w http.ResponseWriter, r *http.Request) e
 	if err := s.askJSON(r, listingExtractPrompt, brief, &x); err != nil {
 		return err
 	}
+	x.applyShorthand(text)
 	x.clean(types, amenities)
 	x.LandlordPhone = phone
 	if x.Title == "" || x.Description == "" {
@@ -142,6 +143,9 @@ func (x *listingExtract) clean(types, amenities []string) {
 		x.Description = clipText(line+"\n\n"+x.Description, maxDescriptionLen)
 		check = append(check, "The first year costs more than the rent. Both amounts are at the start of the description.")
 	}
+	if x.Type == "" {
+		check = append(check, "The message doesn't say what kind of home it is. Choose the type.")
+	}
 	x.Check = check
 }
 
@@ -169,6 +173,8 @@ Rules:
 - Use ONLY what the message says. Never invent amenities, rooms, prices, distances, security, water or light. Unknown numbers are 0, unknown words are "".
 - Money is Nigerian naira as a plain integer: "650k" is 650000, "1.2m" is 1200000. "rent" is for the whole place.
 - "850k to pay 650k yearly" or "850k, subsequent 650k" means the first year costs 850000 and every year after costs 650000: "rent" is 650000, "first_year" is 850000, "deposit" is 0. Do not repeat these two amounts in the description; they are added for you. If two amounts mean something else or you cannot tell, say so in "check".
+- "steady water and light" means both are reliable: power "always". "Pay and pack in" means it is ready to move into. "All fees inclusive" means there are no extra fees: say so in the description.
+- "295k to renew 120k" is the same pattern as above: "first_year" 295000, "rent" 120000.
 - "1 bedroom flat" means bedrooms 1. Only set "people" when the message says how many can live there.
 - "Light available" is power "most_of_day" and add it to "check". "Water available" is not enough to say tap or borehole: leave water "" unless the message says which.
 - "type" and "amenities" must be copied exactly from the allowed lists, or left out.

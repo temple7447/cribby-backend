@@ -32,7 +32,7 @@ func TestAIListingExtractFillsTheFormAndKeepsThePhonePrivate(t *testing.T) {
 	if !strings.HasPrefix(out["description"].(string), "First year: ₦850,000. From the second year: ₦650,000 a year.") {
 		t.Fatalf("the first year's price must lead the description: %v", out["description"])
 	}
-	if strings.Contains(out["description"].(string), "0803") || len(list(out["check"])) != 3 {
+	if strings.Contains(out["description"].(string), "0803") || len(list(out["check"])) != 3 || out["rent"].(float64) != 650000 {
 		t.Fatalf("no phone in the description, and the inspection fee is flagged: %v", out)
 	}
 }
