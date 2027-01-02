@@ -303,6 +303,8 @@ func (s *Server) routes() {
 	m.Handle("POST "+p+"/admin/ai/marketing/jobs", s.h(s.startMarketingAdvice))
 	m.Handle("GET "+p+"/admin/ai/marketing/jobs/{id}", s.h(s.marketingAdviceJob))
 	m.Handle("POST "+p+"/admin/ai/listing-check", s.h(s.adminAIListingCheck))
+	m.Handle("POST "+p+"/admin/ai/listing-extract", s.h(s.adminAIListingExtract))
+	m.Handle("POST "+p+"/admin/listings/onboard", s.h(s.adminOnboardListing))
 	m.Handle("POST "+p+"/ai/listing-writer", s.h(s.aiListingWriter))
 	m.Handle("POST "+p+"/ai/write", s.h(s.aiWrite))
 	m.Handle("POST "+p+"/ai/roommate-match", s.h(s.aiRoommateMatch))

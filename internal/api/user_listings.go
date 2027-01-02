@@ -58,6 +58,10 @@ type listingInput struct {
 	Bathrooms        int      `json:"bathrooms"`
 	Capacity         int      `json:"capacity"` // how many people it fits
 	Gender           string   `json:"gender"`   // "" or "any" (anyone) | male | female
+
+	// Owner and admin only, for homes they post on a landlord's behalf; ignored from everyone else.
+	LandlordName string `json:"landlord_name"`
+	SchoolID     *int   `json:"school_id"` // the school the walking time is measured to
 }
 
 func (in *listingInput) clean() error {
@@ -170,7 +174,7 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 	if err != nil {
 		return err
 	}
-	if n >= maxPostsPerDay {
+	if n >= maxPostsPerDay && !can(user, PermOnboard) {
 		return httpErr(http.StatusTooManyRequests, "You've posted a lot today — please try again tomorrow")
 	}
 	total := in.PricePer
@@ -191,6 +195,15 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 			return httpErr(http.StatusTooManyRequests, "New posters can add 2 homes a day. Get verified, or wait for your first home to be approved, to post more")
 		}
 	}
+	landlord, walker := publicName(user), *user
+	if can(user, PermOnboard) {
+		if name := clipText(in.LandlordName, 80); name != "" {
+			landlord = name
+		}
+		if in.SchoolID != nil {
+			walker.SchoolID = in.SchoolID
+		}
+	}
 	// The same home posted twice: yours is blocked, someone else's is held for an admin to compare.
 	dupID, dupOwner, err := store.FindDuplicateListing(ctx, ex, in.Address, *in.Latitude, *in.Longitude, in.PricePer)
 	if err != nil {
@@ -206,9 +219,9 @@ func (s *Server) postUserListing(w http.ResponseWriter, r *http.Request, user *m
 	}
 	created, err := store.CreateListing(ctx, ex, &model.Listing{
 		Title: in.Title, Type: in.Type, PricePer: in.PricePer, RentPeriod: in.RentPeriod, Total: total, UtilitiesMonthly: in.UtilitiesMonthly,
-		Deposit: in.Deposit, Walk: s.walkMinutes(ctx, user, *in.Latitude, *in.Longitude),
+		Deposit: in.Deposit, Walk: s.walkMinutes(ctx, &walker, *in.Latitude, *in.Longitude),
 		Latitude: in.Latitude, Longitude: in.Longitude, Grad: "from-coral to-sunshine", Emoji: "🏠",
-		Amenities: in.Amenities, LandlordName: publicName(user), LandlordVerified: verified, OwnerID: &owner, Status: status,
+		Amenities: in.Amenities, LandlordName: landlord, LandlordVerified: verified, OwnerID: &owner, Status: status,
 		Description: in.Description, Address: in.Address, Country: listingCountry(in.Country, user.Country),
 		AvailableFrom: in.AvailableFrom, Bedrooms: in.Bedrooms, Bathrooms: in.Bathrooms, Capacity: in.Capacity, Gender: in.Gender,
 	})

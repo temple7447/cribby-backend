@@ -33,10 +33,11 @@ const (
 	PermStaff           perm = "staff.manage"     // give, change or remove staff roles
 	PermPayroll         perm = "payroll"          // staff salaries and pay runs: owner only
 	PermIdeas           perm = "ideas"            // the ideas list: owner only
+	PermOnboard         perm = "listings.onboard" // quick onboarding from a shared message: owner and admin only
 )
 
 var allPerms = []perm{PermOverview, PermUsersView, PermUsersManage, PermListings, PermModeration, PermVendors,
-	PermMarketingView, PermMarketingManage, PermFinanceView, PermFinanceManage, PermDelete, PermSystem, PermAudit, PermStaff, PermPayroll, PermIdeas}
+	PermMarketingView, PermMarketingManage, PermFinanceView, PermFinanceManage, PermDelete, PermSystem, PermAudit, PermStaff, PermPayroll, PermIdeas, PermOnboard}
 
 type staffRole struct {
 	Key         string `json:"key"`
@@ -201,6 +202,8 @@ var routePerms = map[string]perm{
 	"GET /reports":                        PermModeration,
 	"PATCH /reports/{report_id}":          PermModeration,
 	"POST /admin/ai/listing-check":        PermListings,
+	"POST /admin/ai/listing-extract":      PermOnboard,
+	"POST /admin/listings/onboard":        PermOnboard,
 	"POST /admin/ai/story-check":          PermModeration,
 	"POST /admin/ai/report-reply":         PermModeration,
 	"POST /admin/ai/review-report":        PermModeration,
